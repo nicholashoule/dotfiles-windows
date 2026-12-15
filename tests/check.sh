@@ -33,7 +33,7 @@ readonly STUB=Documents/PowerShell/profile.ps1
 # The commands the README documents for the profile.
 readonly -a PROFILE_COMMANDS=(
     ls la ll env hist edit-last gs gitcm Update-WingetPackage
-    Update-PowerShell update-pwsh Update-OhMyPosh update-omp
+    Get-PowerShellVersion pwsh-version Update-PowerShell update-pwsh Update-OhMyPosh update-omp
     Set-GitHubToken set-gh-token New-GpgSigningKey new-gpg-key gpg-key-1y gpg-key-5y gpg-key-10y
     Get-GpgPublicKey gpg-pub Copy-GpgPublicKey gpg-pub-copy
     Get-GpgKeyId gpg-keyid Get-GpgKeyIdShort gpg-keyid-short
@@ -102,6 +102,8 @@ $problems = @(
         }
     }
     $v = $PSVersionTable.PSVersion
+    $output = "$(pwsh-version)"
+    if ($output -ne "PowerShell $v from $PSHOME") { "pwsh-version printed: $output" }
     $same = "$($v.Major).$($v.Minor).$($v.Patch).0"
     $patch = "$($v.Major).$($v.Minor).$($v.Patch + 1).0"
     $next = "$($v.Major).$($v.Minor + 1).0.0"

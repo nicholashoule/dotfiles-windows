@@ -31,6 +31,12 @@ function Update-WingetPackage {
     winget upgrade --id $Id --exact --source winget --accept-source-agreements --accept-package-agreements
 }
 
+# Get-PowerShellVersion (pwsh-version) prints the version this session runs and
+# the folder it runs from, which tells two installed copies apart. `pwsh --version`
+# answers for the first pwsh on PATH, which can be the other one.
+function Get-PowerShellVersion { "PowerShell $($PSVersionTable.PSVersion) from $PSHOME" }
+Set-Alias pwsh-version Get-PowerShellVersion
+
 # Get-PowerShellRelease prints the stable versions winget offers, newest first.
 function Get-PowerShellRelease {
     winget show --id Microsoft.PowerShell --exact --source winget --versions --accept-source-agreements |
