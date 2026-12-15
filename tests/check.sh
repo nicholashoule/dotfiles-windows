@@ -64,6 +64,24 @@ $problems
 if ($problems) { exit 1 }
 POWERSHELL
 readonly PROFILE_CHECK
+# PSREADLINE_CHECK dot-sources 00-psreadline.ps1 with stand-ins for PSReadLine,
+# which only an interactive console loads, and prints the history save style
+# unless each command is saved as it runs.
+PSREADLINE_CHECK=''
+IFS= read -r -d '' PSREADLINE_CHECK <<'POWERSHELL' || true
+function Get-Module { $true }
+function Set-PSReadLineKeyHandler { }
+function Set-PSReadLineOption {
+    param($HistorySaveStyle, [Parameter(ValueFromRemainingArguments)]$Other)
+    $script:historySaveStyle = $HistorySaveStyle
+}
+. (Join-Path $HOME '.config/powershell/profile.d/00-psreadline.ps1')
+if ($historySaveStyle -ne 'SaveIncrementally') {
+    "HistorySaveStyle is '$historySaveStyle'"
+    exit 1
+}
+POWERSHELL
+readonly PSREADLINE_CHECK
 # COMMANDS_CHECK dot-sources CHECK_PROFILE and runs its commands against
 # stand-ins, printing each that misbehaves: the update commands must run an exact
 # winget upgrade of their package. Off Windows, where .NET does not save user
@@ -473,6 +491,22 @@ check_profile() {
     output=$(load_profile "$home" "$empty") || status=$?
     [[ $status -eq 0 && -z $output ]] || fail "profile with local.ps1" "exit status $status: $output"
     pass "the profile stub loads the profile and its snippets silently without their tools, defining their commands"
+}
+
+# check_psreadline runs 00-psreadline.ps1 against stand-ins (see
+# PSREADLINE_CHECK), in a home holding a copy of home/ and with an empty PATH.
+check_psreadline() {
+    local home empty output status=0
+    if [[ -z $PWSH ]]; then
+        skip "PSReadLine" "pwsh is not installed"
+        return
+    fi
+    home=$(new_home)
+    empty=$(new_home)
+    cp -R "$REPO/home/." "$home/"
+    output=$(load_profile "$home" "$empty" "$PSREADLINE_CHECK") || status=$?
+    [[ $status -eq 0 && -z $output ]] || fail "PSReadLine" "exit status $status: $output"
+    pass "00-psreadline.ps1 saves each command to the history as it runs"
 }
 
 # check_commands runs the profile's commands against stand-ins (see
@@ -1295,6 +1329,7 @@ main() {
 
     check_powershell
     check_profile
+    check_psreadline
     check_commands
     check_toolchains
     check_helpers

@@ -336,7 +336,7 @@ host, loaded by the stub in Documents, in this order:
 
 | File | What it does |
 | --- | --- |
-| `00-psreadline.ps1` | In interactive consoles: Windows key bindings, history saved when the session exits, predictions from history and plugins as a list (inline in windows smaller than 50 columns by 5 rows), a menu of every completion on Tab, and syntax colors. It runs first because setting the edit mode resets key bindings that later files add. |
+| `00-psreadline.ps1` | In interactive consoles: Windows key bindings, history saved as each command runs, predictions from history and plugins as a list (inline in windows smaller than 50 columns by 5 rows), a menu of every completion on Tab, and syntax colors. It runs first because setting the edit mode resets key bindings that later files add. |
 | `aliases.ps1` | `ls [-a] [PATH]`, `la`, `ll`, and `env` as on Unix (`-a`, `-la`, or `-al` includes hidden items; `-l` is accepted), and `gs` and `gitcm` for `git status` and `git commit` |
 | `functions.ps1` | `hist PATTERN` searches this session's history by regular expression, `edit-last` opens the last command in VS Code, `Update-WingetPackage ID` upgrades one winget package by its exact ID, and `update-pwsh` (`Update-PowerShell`) upgrades PowerShell 7 with it |
 | `dotnet.ps1` | `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `DOTNET_NOLOGO=1` unless set; a `~\.dotnet` (or `DOTNET_INSTALL_DIR`) SDK from `install-dotnet.ps1` first on PATH, with `DOTNET_ROOT`, and its global tools appended; in interactive sessions, `dotnet` completion on Tab |
