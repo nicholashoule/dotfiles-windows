@@ -56,6 +56,16 @@
 .env
 .env.*
 
+# Machine-specific files belong only in the home directory: a copy under home/
+# would be linked to every machine and could be committed.
+home/.config/powershell/profile.d/local.ps1
+home/wsl/.bashrc.d/local.sh
+home/wsl/.bash_logout.local
+home/wsl/.inputrc.local
+# ~/.gitconfig holds your name, email, and signing key.
+home/.gitconfig
+home/wsl/.gitconfig
+
 # Editors, operating systems, and agent local state
 /.vscode/
 /.idea/

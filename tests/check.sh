@@ -1072,6 +1072,24 @@ check_prompt_themes() {
     done
 }
 
+# check_private_files requires .gitignore to keep each machine's own files, which
+# can hold names, emails, and keys, out of a commit when one is copied under home/.
+check_private_files() {
+    local repo path
+    if ! command -v git >/dev/null; then
+        skip "private files" "git is not installed"
+        return
+    fi
+    repo=$(new_home)
+    git init -q "$repo"
+    cp "$REPO/.gitignore" "$repo/.gitignore"
+    for path in home/.config/powershell/profile.d/local.ps1 home/wsl/.bashrc.d/local.sh \
+        home/wsl/.bash_logout.local home/wsl/.inputrc.local home/.gitconfig home/wsl/.gitconfig; do
+        git -C "$repo" check-ignore -q "$path" || fail "private files" ".gitignore does not ignore $path"
+    done
+    pass ".gitignore keeps each machine's own files out of commits"
+}
+
 # check_json requires every JSON file in the repository, such as the manifest,
 # the themes, and the Windows Terminal fragment, to be valid JSON.
 check_json() {
@@ -1472,6 +1490,7 @@ main() {
     check_dotnet_hash
     check_go_versions
     check_prompt_themes
+    check_private_files
     check_json
     check_manifests
     check_sister_files
