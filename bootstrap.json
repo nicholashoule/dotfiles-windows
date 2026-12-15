@@ -33,6 +33,11 @@
       "provides": "go"
     },
     {
+      "name": "python",
+      "run": ["uv", "python", "install", "--default", "--preview-features", "python-install-default"],
+      "creates": ".local/bin/python.exe"
+    },
+    {
       "name": "wsl-apt-packages",
       "run": ["bash", "home/wsl/.local/share/helpers/sh/install-apt-packages.sh", "home/wsl/.config/apt/packages"],
       "platforms": ["linux"],
@@ -55,6 +60,12 @@
       "run": ["bash", "home/wsl/.local/share/helpers/sh/install-go.sh"],
       "platforms": ["linux"],
       "creates": ".local/share/go/bin/go"
+    },
+    {
+      "name": "wsl-uv",
+      "run": ["bash", "home/wsl/.local/share/helpers/sh/install-uv.sh"],
+      "platforms": ["linux"],
+      "creates": ".local/bin/uv"
     }
   ]
 }

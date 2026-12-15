@@ -148,6 +148,7 @@ tools write into, beside the links. Neither lists files, so every file under
 | `meslo-nerd-font` | `bootstrap.json` | `oh-my-posh font install Meslo` | MesloLGM Nerd Font is in your per-user fonts folder |
 | `dotnet-sdk` | `bootstrap.json` | `install-dotnet.ps1`: the latest LTS .NET SDK into `~\.dotnet` | `~\.dotnet\dotnet.exe` exists |
 | `go` | `bootstrap.json` | `install-golang.ps1`: the newest patch of the Go release one behind the latest into `~\.local\share\go` | `go` is on PATH |
+| `python` | `bootstrap.json` | `uv python install --default`: uv's newest Python, with `python` and `python3` in `~\.local\bin`; uv calls `--default` experimental | `~\.local\bin\python.exe` exists |
 | `profile` | `dotfiles.json` | `init-profile.ps1` | `{documents}\PowerShell\profile.ps1` exists, in Documents wherever it is |
 | `local` | `dotfiles.json` | `init-local.ps1` | `~\.config\powershell\profile.d\local.ps1` exists |
 | `scoop-config` | `dotfiles.json` | `init-scoop-config.ps1` | `~\.config\scoop\config.json` exists |
@@ -347,6 +348,7 @@ host, loaded by the stub in Documents, in this order:
 | `gnupg.ps1` | `new-gpg-key` and `gpg-key-1y`, `-5y`, `-10y` create an Ed25519 signing key for Git's author identity variables; `gpg-keyid` and `gpg-keyid-short` list secret key IDs; `gpg-pub` and `gpg-pub-copy` print or copy public keys; `git-sign-key` makes Git sign commits, globally or with `-Local`, and takes `gpg-keyid` output from the pipeline |
 | `homeskillet.ps1` | In interactive sessions on PowerShell 7.3 or later: homeskillet's Tab completion, which it writes itself (`homeskillet completion pwsh`), so it matches the installed version; the first Tab loads it |
 | `oh-my-posh.ps1` | In interactive sessions: the Oh My Posh prompt, when it is installed, with the theme named by `OHMYPOSH_THEME` (`bubblesextra` by default): the date and time on the left with a 12-hour clock (`Sun Oct 25 03:51:28 AM PDT 2026`), and the path, Git, language versions, and battery on the right, on a line of their own when the terminal is too narrow for both. Slow parts, such as Git, fill in after `POSH_STREAMING` milliseconds (100 unless set, 0 for off). `update-omp` (`Update-OhMyPosh`) upgrades Oh My Posh with winget; open a new terminal afterward |
+| `python.ps1` | Python is uv's: in interactive sessions, `uv` and `uvx` completion, which the first Tab after each loads; `update-uv` upgrades the `uv` that runs, with winget or uv's own updater, whichever installed it |
 | `ssh.ps1` | `Add-SshKey [PATH]` adds keys to the OpenSSH agent unless it already holds one |
 | `local.ps1` | Your machine's own settings, created by the `local` step and never linked |
 
@@ -434,8 +436,8 @@ beside this one:
   `/etc/profile.d/update-motd.sh` shows and records in `~/.motd_shown`; that
   stamp is Ubuntu's, not this repository's, and can be deleted.
 - **Helpers** in `~/.local/share/helpers/sh`: `init-gitconfig.sh`,
-  `init-local.sh`, `install-oh-my-posh.sh`, `install-dotnet.sh`, and
-  `install-go.sh`, as `dotfiles-linux` documents them, and this repository's
+  `init-local.sh`, `install-oh-my-posh.sh`, `install-dotnet.sh`,
+  `install-go.sh`, and `install-uv.sh`, as `dotfiles-linux` documents them, and this repository's
   `install-apt-packages.sh [--dry-run] LIST`, which installs the packages a list
   names that dpkg does not report installed, with `apt-get` through `sudo`.
 
@@ -448,6 +450,7 @@ Windows' VS Code through its WSL extension, and its font step. The WSL steps:
 | `wsl-oh-my-posh` | `bootstrap.json` | `install-oh-my-posh.sh`: Oh My Posh's latest release, checked against its checksums, into `~/.local/bin` | `oh-my-posh` is on PATH |
 | `wsl-dotnet-sdk` | `bootstrap.json` | `install-dotnet.sh`: the latest LTS .NET SDK into `~/.dotnet` | `~/.dotnet/dotnet` exists |
 | `wsl-go` | `bootstrap.json` | `install-go.sh`: the newest patch of the Go release one behind the latest into `~/.local/share/go` | `~/.local/share/go/bin/go` exists, so an older `go` from apt does not count |
+| `wsl-uv` | `bootstrap.json` | `install-uv.sh`: the latest release's `uv` and `uvx`, checked against their SHA-256, into `~/.local/bin` | `~/.local/bin/uv` exists |
 | `wsl-gitconfig` | `dotfiles.json` | `init-gitconfig.sh`: a starter `~/.gitconfig` for identity, signing, and credentials | `~/.gitconfig` exists |
 | `wsl-local` | `dotfiles.json` | `init-local.sh`: a commented `~/.bashrc.d/local.sh` for this distribution's settings | `~/.bashrc.d/local.sh` exists |
 
@@ -529,6 +532,10 @@ The checks run linking and setup acting for Linux in a temporary home.
   `update-pwsh` compares the version that is running, and `update-pwsh major`
   installs the newest and prints the command to start it, for the terminal's
   settings. Once nothing starts the MSI's copy, you can uninstall it in Settings.
+- **`python` opens the Microsoft Store, or says Python was not found:** that is
+  Windows' placeholder. Run the `python` setup step, or
+  `uv python install --default`, and open a new terminal; `~\.local\bin` must come
+  before `AppData\Local\Microsoft\WindowsApps` in your user Path.
 - **homeskillet cannot create a link, or install itself:** Developer Mode is
   off. Turn it on in Settings under For developers, which `homeskillet prepare`
   opens for you, or with `enable-developer-mode.ps1`.

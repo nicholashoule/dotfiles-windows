@@ -33,7 +33,7 @@ readonly STUB=Documents/PowerShell/profile.ps1
 # The commands the README documents for the profile.
 readonly -a PROFILE_COMMANDS=(
     ls la ll env hist edit-last gs gitcm Update-WingetPackage
-    Get-PowerShellVersion pwsh-version Update-PowerShell update-pwsh Update-OhMyPosh update-omp
+    Get-PowerShellVersion pwsh-version Update-PowerShell update-pwsh Update-OhMyPosh update-omp Update-Uv
     Set-GitHubToken set-gh-token New-GpgSigningKey new-gpg-key gpg-key-1y gpg-key-5y gpg-key-10y
     Get-GpgPublicKey gpg-pub Copy-GpgPublicKey gpg-pub-copy
     Get-GpgKeyId gpg-keyid Get-GpgKeyIdShort gpg-keyid-short
@@ -126,6 +126,16 @@ $problems = @(
         $output = "$(Update-PowerShell $case.To 3>&1)"
         if ($output -notlike $case.Like) { "Update-PowerShell, $($case.Name), printed: $output" }
     }
+    function uv { "uv $args" }
+    foreach ($case in @(
+            @{ Source = 'C:/home/.local/bin/uv.exe'; Like = 'uv self update' }
+            @{ Source = 'C:/home/AppData/Local/Microsoft/WinGet/Links/uv.exe'; Like = 'winget upgrade --id astral-sh.uv --exact *' }
+        )) {
+        function Get-Command { [pscustomobject]@{ Source = $case.Source } }
+        $output = "$(Update-Uv)"
+        if ($output -notlike $case.Like) { "Update-Uv, for $($case.Source), ran: $output" }
+    }
+    Remove-Item Function:Get-Command
     if (-not $IsWindows) {
         $env:GITHUB_TOKEN = 'old'
         function Read-Host { [securestring]::new() }
@@ -205,27 +215,33 @@ $problems
 if ($problems) { exit 1 }
 POWERSHELL
 readonly GO_SETTINGS_CHECK
-# COMPLETION_CHECK dot-sources homeskillet.ps1 with stand-ins for PSReadLine and
-# homeskillet, and prints each way its completion, loaded on the first Tab, fails.
+# COMPLETION_CHECK dot-sources homeskillet.ps1 and python.ps1 with stand-ins for
+# PSReadLine and the commands, and prints each way a completion, loaded on the
+# first Tab, fails.
 COMPLETION_CHECK=''
 IFS= read -r -d '' COMPLETION_CHECK <<'POWERSHELL' || true
-$global:asked = 0
+$global:asked = @{}
 function Get-Module { $true }
 function Get-Command { $true }
-function homeskillet {
-    $global:asked++
+function Write-Completion([string]$Name) {
+    $global:asked[$Name]++
     $global:LASTEXITCODE = 0
-    "Register-ArgumentCompleter -Native -CommandName homeskillet -ScriptBlock { 'status', 'setup' }"
+    "Register-ArgumentCompleter -Native -CommandName $Name -ScriptBlock { '$Name-one', '$Name-two' }"
 }
-. (Join-Path $HOME '.config/powershell/profile.d/homeskillet.ps1')
+function homeskillet { Write-Completion homeskillet }
+function uv { Write-Completion uv }
+function uvx { Write-Completion uvx }
+foreach ($snippet in 'homeskillet', 'python') { . (Join-Path $HOME ".config/powershell/profile.d/$snippet.ps1") }
 $problems = @(
-    if ($asked -ne 0) { 'homeskillet ran at startup' }
-    foreach ($try in 'first', 'second') {
-        $line = 'Get-Date; homeskillet s'
-        $found = [System.Management.Automation.CommandCompletion]::CompleteInput($line, $line.Length, $null).CompletionMatches.CompletionText
-        if ("$found" -ne 'status setup') { "the $try Tab offered: $found" }
+    if ($asked.Count -ne 0) { "these ran at startup: $($asked.Keys)" }
+    foreach ($name in 'homeskillet', 'uv', 'uvx') {
+        foreach ($try in 'first', 'second') {
+            $line = "Get-Date; $name s"
+            $found = [System.Management.Automation.CommandCompletion]::CompleteInput($line, $line.Length, $null).CompletionMatches.CompletionText
+            if ("$found" -ne "$name-one $name-two") { "$name, the $try Tab offered: $found" }
+        }
+        if ($asked[$name] -ne 1) { "the $name completion was loaded $($asked[$name]) times" }
     }
-    if ($asked -ne 1) { "the completion was loaded $asked times" }
 )
 $problems
 if ($problems) { exit 1 }
@@ -607,7 +623,8 @@ check_psreadline() {
     pass "00-psreadline.ps1 saves each command to the history as it runs"
 }
 
-# check_completion runs homeskillet.ps1 against stand-ins (see COMPLETION_CHECK).
+# check_completion runs the snippets that load a completion on the first Tab
+# against stand-ins (see COMPLETION_CHECK).
 check_completion() {
     local output status=0
     if [[ -z $PWSH ]]; then
@@ -616,7 +633,7 @@ check_completion() {
     fi
     output=$(load_profile "$(new_home_copy)" "$(new_home)" "$COMPLETION_CHECK") || status=$?
     [[ $status -eq 0 && -z $output ]] || fail "completion" "exit status $status: $output"
-    pass "homeskillet.ps1 loads homeskillet's completion on the first Tab, once"
+    pass "homeskillet's and uv's completions load on the first Tab, once each"
 }
 
 # check_commands runs the profile's commands against stand-ins (see
