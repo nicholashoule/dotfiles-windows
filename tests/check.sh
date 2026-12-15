@@ -83,8 +83,9 @@ if ($historySaveStyle -ne 'SaveIncrementally') {
 POWERSHELL
 readonly PSREADLINE_CHECK
 # COMMANDS_CHECK dot-sources CHECK_PROFILE and runs its commands against
-# stand-ins, printing each that misbehaves: the update commands must run an exact
-# winget upgrade of their package. Off Windows, where .NET does not save user
+# stand-ins, printing each that misbehaves: Update-OhMyPosh must run an exact
+# winget upgrade of its package, and Update-PowerShell must compare the running
+# version with those winget lists, for an MSI, a package, and neither. Off Windows, where .NET does not save user
 # environment variables, Set-GitHubToken must ignore an empty answer, save a
 # trimmed one in the session, and remove it; on Windows it would change the real
 # user environment, so it is not run there.
@@ -92,13 +93,36 @@ COMMANDS_CHECK=''
 IFS= read -r -d '' COMMANDS_CHECK <<'POWERSHELL' || true
 . $env:CHECK_PROFILE
 function winget { "winget $args" }
-$updates = @{ 'Update-PowerShell' = 'Microsoft.PowerShell'; 'Update-OhMyPosh' = 'JanDeDobbeleer.OhMyPosh' }
+$updates = @{ 'Update-OhMyPosh' = 'JanDeDobbeleer.OhMyPosh' }
 $problems = @(
     foreach ($update in $updates.GetEnumerator()) {
         $output = "$(& $update.Key)"
         if ($output -notlike "winget upgrade --id $($update.Value) --exact --source winget *") {
             "$($update.Key) ran: $output"
         }
+    }
+    $v = $PSVersionTable.PSVersion
+    $same = "$($v.Major).$($v.Minor).$($v.Patch).0"
+    $patch = "$($v.Major).$($v.Minor).$($v.Patch + 1).0"
+    $next = "$($v.Major).$($v.Minor + 1).0.0"
+    function winget { if ($args[0] -eq 'show') { 'Found PowerShell'; 'Version'; '-------'; $listed } else { $global:LASTEXITCODE = 0; "winget $args" } }
+    function Get-PowerShellInstaller { $installer }
+    function Get-PackagedPowerShell { $package }
+    function Show-PackagedVersion { $next -replace '\.0$' }
+    foreach ($case in @(
+            @{ Name = 'up to date'; Listed = $same; To = 'minor'; Installer = 'wix'; Like = '*is the newest * release.' }
+            @{ Name = 'an MSI patch'; Listed = $next, $patch, $same; To = 'minor'; Installer = 'wix'; Like = "winget install --id Microsoft.PowerShell --exact --source winget --version $patch --installer-type wix *update-pwsh major*" }
+            @{ Name = 'a package patch'; Listed = $patch, $same; To = 'minor'; Installer = 'msix'; Like = "*--version $patch --installer-type msix *" }
+            @{ Name = 'a patch winget cannot install'; Listed = $patch, $same; To = 'minor'; Installer = $null; Like = '*winget did not install*' }
+            @{ Name = 'a newer line'; Listed = $next, $same; To = 'minor'; Installer = 'wix'; Like = '*is the newest * release.*update-pwsh major*' }
+            @{ Name = 'major'; Listed = $next, $same; To = 'major'; Installer = 'wix'; Like = "*--version $next --installer-type msix *" }
+            @{ Name = 'major, already packaged'; Listed = $next, $same; To = 'major'; Installer = 'wix'; Package = 'Show-PackagedVersion'; Like = 'PowerShell * is installed beside *To use it, *' }
+            @{ Name = 'major, newest'; Listed = $same; To = 'major'; Installer = 'wix'; Like = '*is the newest release.' }
+            @{ Name = 'no versions'; Listed = @(); To = 'minor'; Installer = 'wix'; Like = '*winget listed no*' }
+        )) {
+        $listed, $installer, $package = $case.Listed, $case.Installer, $case.Package
+        $output = "$(Update-PowerShell $case.To 3>&1)"
+        if ($output -notlike $case.Like) { "Update-PowerShell, $($case.Name), printed: $output" }
     }
     if (-not $IsWindows) {
         $env:GITHUB_TOKEN = 'old'
@@ -142,6 +166,69 @@ $problems
 if ($problems) { exit 1 }
 POWERSHELL
 readonly TOOLCHAIN_CHECK
+# GO_SETTINGS_CHECK dot-sources CHECK_PROFILE in a home whose Go settings file
+# holds a GOPATH and whose telemetry is off, with a go that would leave a file
+# behind if it ran, and prints each way golang.ps1 misreads them.
+GO_SETTINGS_CHECK=''
+IFS= read -r -d '' GO_SETTINGS_CHECK <<'POWERSHELL' || true
+$separator = [System.IO.Path]::PathSeparator
+$saved = Join-Path $HOME 'saved'
+$null = New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'go/telemetry')
+Set-Content -LiteralPath (Join-Path $env:APPDATA 'go/env') "GOFLAGS=-x=y`nGOPATH=$saved${separator}other"
+Set-Content -LiteralPath (Join-Path $env:APPDATA 'go/telemetry/mode') 'off 2026-01-01'
+$ran = Join-Path $HOME 'go-ran'
+function go { Set-Content -LiteralPath $ran 1 }
+function Get-Command { $true }
+$snippet = Join-Path $HOME '.config/powershell/profile.d/golang.ps1'
+$path = $env:PATH
+$problems = @(
+    foreach ($case in @(
+            @{ Name = 'the saved GOPATH'; Entry = Join-Path $saved 'bin' }
+            @{ Name = 'GOPATH'; Set = @{ GOPATH = Join-Path $HOME 'set' }; Entry = Join-Path $HOME 'set/bin' }
+            @{ Name = 'GOBIN'; Set = @{ GOBIN = Join-Path $HOME 'gobin' }; Entry = Join-Path $HOME 'gobin' }
+            @{ Name = 'the default, with GOENV=off'; Set = @{ GOENV = 'off' }; Entry = Join-Path $HOME 'go/bin' }
+        )) {
+        $env:PATH = $path
+        foreach ($name in 'GOPATH', 'GOBIN', 'GOENV') { Set-Item "Env:$name" $case.Set.$name }
+        . $snippet
+        $entries = $env:PATH -split $separator | ForEach-Object { $_ -replace '\\', '/' }
+        if ($entries -notcontains ($case.Entry -replace '\\', '/')) { "golang.ps1 missed $($case.Name): $env:PATH" }
+    }
+    if (Test-Path -LiteralPath $ran) { 'golang.ps1 ran go although telemetry is off' }
+    Remove-Item -LiteralPath (Join-Path $env:APPDATA 'go/telemetry/mode')
+    . $snippet
+    if (-not (Test-Path -LiteralPath $ran)) { 'golang.ps1 left telemetry on' }
+)
+$problems
+if ($problems) { exit 1 }
+POWERSHELL
+readonly GO_SETTINGS_CHECK
+# COMPLETION_CHECK dot-sources homeskillet.ps1 with stand-ins for PSReadLine and
+# homeskillet, and prints each way its completion, loaded on the first Tab, fails.
+COMPLETION_CHECK=''
+IFS= read -r -d '' COMPLETION_CHECK <<'POWERSHELL' || true
+$global:asked = 0
+function Get-Module { $true }
+function Get-Command { $true }
+function homeskillet {
+    $global:asked++
+    $global:LASTEXITCODE = 0
+    "Register-ArgumentCompleter -Native -CommandName homeskillet -ScriptBlock { 'status', 'setup' }"
+}
+. (Join-Path $HOME '.config/powershell/profile.d/homeskillet.ps1')
+$problems = @(
+    if ($asked -ne 0) { 'homeskillet ran at startup' }
+    foreach ($try in 'first', 'second') {
+        $line = 'Get-Date; homeskillet s'
+        $found = [System.Management.Automation.CommandCompletion]::CompleteInput($line, $line.Length, $null).CompletionMatches.CompletionText
+        if ("$found" -ne 'status setup') { "the $try Tab offered: $found" }
+    }
+    if ($asked -ne 1) { "the completion was loaded $asked times" }
+)
+$problems
+if ($problems) { exit 1 }
+POWERSHELL
+readonly COMPLETION_CHECK
 # DOTNET_DIR_CHECK dot-sources CHECK_PROFILE and prints the PATH and DOTNET_ROOT
 # unless dotnet.ps1 used the SDK in DOTNET_INSTALL_DIR.
 DOTNET_DIR_CHECK=''
@@ -396,6 +483,15 @@ new_home() {
     mktemp -d "$TEST_ROOT/home.XXXXXX"
 }
 
+# new_home_copy prints a new home holding a copy of home/ and the profile stub.
+new_home_copy() {
+    local home
+    home=$(new_home)
+    cp -R "$REPO/home/." "$home/"
+    install_stub "$home"
+    printf '%s\n' "$home"
+}
+
 # manage HOME COMMAND [OPTION...]
 # Runs a manager command for this repository against HOME, acting for Windows,
 # or for MANAGER_PLATFORM when that is set, and keeps its output in
@@ -509,6 +605,18 @@ check_psreadline() {
     pass "00-psreadline.ps1 saves each command to the history as it runs"
 }
 
+# check_completion runs homeskillet.ps1 against stand-ins (see COMPLETION_CHECK).
+check_completion() {
+    local output status=0
+    if [[ -z $PWSH ]]; then
+        skip "completion" "pwsh is not installed"
+        return
+    fi
+    output=$(load_profile "$(new_home_copy)" "$(new_home)" "$COMPLETION_CHECK") || status=$?
+    [[ $status -eq 0 && -z $output ]] || fail "completion" "exit status $status: $output"
+    pass "homeskillet.ps1 loads homeskillet's completion on the first Tab, once"
+}
+
 # check_commands runs the profile's commands against stand-ins (see
 # COMMANDS_CHECK), in a home holding a copy of home/ and with an empty PATH.
 check_commands() {
@@ -523,7 +631,7 @@ check_commands() {
     install_stub "$home"
     output=$(load_profile "$home" "$empty" "$COMMANDS_CHECK") || status=$?
     [[ $status -eq 0 && -z $output ]] || fail "commands" "exit status $status: $output"
-    pass "the update commands run an exact winget upgrade; off Windows, Set-GitHubToken saves and removes the token"
+    pass "update-omp runs an exact winget upgrade, and update-pwsh compares the running version; off Windows, Set-GitHubToken saves and removes the token"
 }
 
 # check_toolchains loads the profile in a home holding stand-ins for what
@@ -550,6 +658,9 @@ check_toolchains() {
     output=$(DOTNET_INSTALL_DIR=$(native_path "$home/sdk") \
         load_profile "$home" "$empty" "$DOTNET_DIR_CHECK") || status=$?
     [[ $status -eq 0 && -z $output ]] || fail "toolchains, DOTNET_INSTALL_DIR" "exit status $status: $output"
+    output=$(load_profile "$(new_home_copy)" "$empty" "$GO_SETTINGS_CHECK") || status=$?
+    [[ $status -eq 0 && -z $output ]] || fail "toolchains, Go settings" "exit status $status: $output"
+    pass "golang.ps1 reads Go's settings without starting go, and turns telemetry off only while it is on"
     pass "dotnet.ps1 and golang.ps1 put the installers' toolchains first on PATH, quietly"
 }
 
@@ -1330,6 +1441,7 @@ main() {
     check_powershell
     check_profile
     check_psreadline
+    check_completion
     check_commands
     check_toolchains
     check_helpers

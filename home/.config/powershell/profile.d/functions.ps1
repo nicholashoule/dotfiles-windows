@@ -31,7 +31,95 @@ function Update-WingetPackage {
     winget upgrade --id $Id --exact --source winget --accept-source-agreements --accept-package-agreements
 }
 
-# Update-PowerShell (update-pwsh) upgrades PowerShell 7 with winget. Restart the
-# terminal afterward to run the new version.
-function Update-PowerShell { Update-WingetPackage Microsoft.PowerShell }
+# Get-PowerShellRelease prints the stable versions winget offers, newest first.
+function Get-PowerShellRelease {
+    winget show --id Microsoft.PowerShell --exact --source winget --versions --accept-source-agreements |
+        Where-Object { $_ -match '^\s*\d+(\.\d+){3}\s*$' } |
+        ForEach-Object { [version]$_.Trim() } | Sort-Object -Descending
+}
+
+# Get-PowerShellInstaller prints winget's name for the kind of installer this
+# session's PowerShell came from: msix for the packaged one, wix for the MSI, and
+# nothing for any other, such as a ZIP file, which winget does not upgrade.
+function Get-PowerShellInstaller {
+    if ($PSHOME -match '[\\/]WindowsApps[\\/]') { return 'msix' }
+    if ($env:ProgramFiles -and $PSHOME -like (Join-Path $env:ProgramFiles 'PowerShell\*')) { return 'wix' }
+}
+
+# Get-PackagedPowerShell prints the path of the packaged PowerShell's command,
+# which Windows keeps in a folder named for the package, or nothing without it.
+function Get-PackagedPowerShell {
+    if (-not $env:LOCALAPPDATA) { return }
+    $command = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe\pwsh.exe'
+    if (Test-Path -LiteralPath $command) { $command }
+}
+
+# Install-PowerShellRelease installs one version with one kind of installer.
+# --force skips winget's search for an installed copy, which can find the other
+# kind and stop there; it does not skip the installer's hash check.
+function Install-PowerShellRelease {
+    param([Parameter(Mandatory)][version]$Version, [Parameter(Mandatory)][string]$Installer)
+    winget install --id Microsoft.PowerShell --exact --source winget --version $Version --installer-type $Installer --force --accept-source-agreements --accept-package-agreements
+}
+
+# Update-PowerShell (update-pwsh) [minor|major] upgrades the PowerShell this
+# session runs. minor, the default, stays in its release line, such as 7.6, and
+# says when a newer line is out; major moves to the newest. Since 7.7, PowerShell
+# for Windows comes as a package and no longer as an MSI, and the two install side
+# by side. `winget upgrade` then finds the package up to date while terminals
+# still open the MSI's older one, so this compares the version that is running.
+# Open a new terminal afterward to run the new version.
+# https://github.com/PowerShell/PowerShell/releases
+function Update-PowerShell {
+    param([ValidateSet('minor', 'major')][string]$To = 'minor')
+    if (-not (Get-Command winget -ErrorAction Ignore)) {
+        Write-Warning 'winget is not available: install App Installer from the Microsoft Store.'
+        return
+    }
+    $current = $PSVersionTable.PSVersion
+    if ($current.PreReleaseLabel) {
+        Write-Warning "This session runs the preview $current; update-pwsh upgrades stable versions only."
+        return
+    }
+    $running = [version]::new($current.Major, $current.Minor, $current.Patch, 0)
+    $releases = @(Get-PowerShellRelease)
+    if ($releases.Count -eq 0) {
+        Write-Warning 'winget listed no PowerShell versions: check your connection and try again.'
+        return
+    }
+    $newest = $releases[0]
+    $line = "$($running.Major).$($running.Minor)"
+
+    if ($To -eq 'minor') {
+        $patch = $releases | Where-Object { "$($_.Major).$($_.Minor)" -eq $line } | Select-Object -First 1
+        $installer = Get-PowerShellInstaller
+        if ($patch -le $running) {
+            "PowerShell $current is the newest $line release."
+        } elseif ($installer) {
+            Install-PowerShellRelease $patch $installer
+        } else {
+            Write-Warning "PowerShell $($patch.ToString(3)) is out, but winget did not install the one in $PSHOME; upgrade it the way you installed it."
+        }
+        if ($newest -gt $running -and "$($newest.Major).$($newest.Minor)" -ne $line) {
+            "PowerShell $($newest.ToString(3)) is also out, in a newer release line: run update-pwsh major to move to it."
+        }
+        return
+    }
+
+    if ($newest -le $running) {
+        "PowerShell $current is the newest release."
+        return
+    }
+    $packaged = Get-PackagedPowerShell
+    $installed = if ($packaged) { & $packaged -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' }
+    if (-not $installed -or [semver]$installed -lt [semver]$newest.ToString(3)) {
+        Install-PowerShellRelease $newest 'msix'
+        if ($LASTEXITCODE -ne 0) { return }
+        $packaged = Get-PackagedPowerShell
+    }
+    if ($packaged -and (Get-PowerShellInstaller) -ne 'msix') {
+        "PowerShell $($newest.ToString(3)) is installed beside $current, which this terminal runs from $PSHOME."
+        "To use it, set your terminals to start $packaged"
+    }
+}
 Set-Alias update-pwsh Update-PowerShell

@@ -10,6 +10,12 @@
 # prompt. The prompt loads only in interactive sessions, where the console has
 # loaded PSReadLine, so `pwsh -Command` skips its cost. The generated prompt runs
 # only if `oh-my-posh init` produced it successfully.
+# POSH_STREAMING, 100 unless set, is how many milliseconds the prompt waits for
+# slow parts, such as Git, before it appears and they fill in. One background
+# process then serves the session's prompts, instead of a new one for each, which
+# is most of a prompt's cost on Windows. Set 0 to turn it off. Oh My Posh keeps the
+# prompt it generated, so run `oh-my-posh cache clear` after changing this.
+# https://ohmyposh.dev/docs/configuration/streaming
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '',
     Justification = 'Oh My Posh documents running its generated prompt with Invoke-Expression')]
 param()
@@ -20,6 +26,7 @@ if ((Get-Module PSReadLine) -and (Get-Command oh-my-posh -ErrorAction Ignore)) {
         $ohMyPoshTheme = Join-Path $HOME ".config/oh-my-posh/themes/$ohMyPoshTheme.omp.json"
     }
     if (Test-Path -LiteralPath $ohMyPoshTheme -PathType Leaf) {
+        if (-not $env:POSH_STREAMING) { $env:POSH_STREAMING = '100' }
         # An oh-my-posh that cannot start throws; the plain prompt stays, silently.
         $ohMyPoshInit = try { oh-my-posh init pwsh --config $ohMyPoshTheme } catch { $null }
         if ($LASTEXITCODE -eq 0 -and $ohMyPoshInit) {

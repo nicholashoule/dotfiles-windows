@@ -178,7 +178,9 @@ the per-user toolchain anyway.
 The `winget-tools` step only installs what is missing, so rerunning setup never
 upgrades a package in use, which some installers, such as Git's, refuse to do.
 Upgrade on purpose with `install-tools.ps1`, which upgrades by default, or one
-package with commands such as `update-pwsh` and `update-omp`.
+package with commands such as `update-pwsh` and `update-omp`. The profile
+defines those, so they work in PowerShell 7 and not in Windows PowerShell 5.1 or
+its ISE.
 
 The steps that install from a list, `winget-tools` and `wsl-apt-packages`,
 name the list and its helper as `inputs`: homeskillet records them when the
@@ -338,13 +340,13 @@ host, loaded by the stub in Documents, in this order:
 | --- | --- |
 | `00-psreadline.ps1` | In interactive consoles: Windows key bindings, history saved as each command runs, predictions from history and plugins as a list (inline in windows smaller than 50 columns by 5 rows), a menu of every completion on Tab, and syntax colors. It runs first because setting the edit mode resets key bindings that later files add. |
 | `aliases.ps1` | `ls [-a] [PATH]`, `la`, `ll`, and `env` as on Unix (`-a`, `-la`, or `-al` includes hidden items; `-l` is accepted), and `gs` and `gitcm` for `git status` and `git commit` |
-| `functions.ps1` | `hist PATTERN` searches this session's history by regular expression, `edit-last` opens the last command in VS Code, `Update-WingetPackage ID` upgrades one winget package by its exact ID, and `update-pwsh` (`Update-PowerShell`) upgrades PowerShell 7 with it |
+| `functions.ps1` | `hist PATTERN` searches this session's history by regular expression, `edit-last` opens the last command in VS Code, `Update-WingetPackage ID` upgrades one winget package by its exact ID, and `update-pwsh [minor\|major]` (`Update-PowerShell`) upgrades the PowerShell 7 that is running: `minor`, the default, within its release line, such as 7.6, saying when a newer line is out, and `major` to the newest |
 | `dotnet.ps1` | `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `DOTNET_NOLOGO=1` unless set; a `~\.dotnet` (or `DOTNET_INSTALL_DIR`) SDK from `install-dotnet.ps1` first on PATH, with `DOTNET_ROOT`, and its global tools appended; in interactive sessions, `dotnet` completion on Tab |
 | `github.ps1` | `set-gh-token` (`Set-GitHubToken`) saves a GitHub token as `GITHUB_TOKEN`; see [GitHub Token](#github-token) |
-| `golang.ps1` | A toolchain from `install-golang.ps1` first on PATH; `GOBIN`, or the first `GOPATH` entry's `bin`, appended; Go's telemetry turned off with `go telemetry off`, which Go saves |
+| `golang.ps1` | A toolchain from `install-golang.ps1` first on PATH; `GOBIN`, or the first `GOPATH` entry's `bin`, appended, read from the environment or the file `go env -w` writes without starting Go; Go's telemetry turned off with `go telemetry off`, which Go saves |
 | `gnupg.ps1` | `new-gpg-key` and `gpg-key-1y`, `-5y`, `-10y` create an Ed25519 signing key for Git's author identity variables; `gpg-keyid` and `gpg-keyid-short` list secret key IDs; `gpg-pub` and `gpg-pub-copy` print or copy public keys; `git-sign-key` makes Git sign commits, globally or with `-Local`, and takes `gpg-keyid` output from the pipeline |
-| `homeskillet.ps1` | In interactive sessions on PowerShell 7.3 or later: homeskillet's Tab completion, which it writes itself (`homeskillet completion pwsh`), so it matches the installed version |
-| `oh-my-posh.ps1` | In interactive sessions: the Oh My Posh prompt, when it is installed, with the theme named by `OHMYPOSH_THEME` (`bubblesextra` by default): the date and time on the left with a 12-hour clock (`Sun Oct 25 03:51:28 AM PDT 2026`), and the path, Git, language versions, and battery on the right, on a line of their own when the terminal is too narrow for both. `update-omp` (`Update-OhMyPosh`) upgrades Oh My Posh with winget; open a new terminal afterward |
+| `homeskillet.ps1` | In interactive sessions on PowerShell 7.3 or later: homeskillet's Tab completion, which it writes itself (`homeskillet completion pwsh`), so it matches the installed version; the first Tab loads it |
+| `oh-my-posh.ps1` | In interactive sessions: the Oh My Posh prompt, when it is installed, with the theme named by `OHMYPOSH_THEME` (`bubblesextra` by default): the date and time on the left with a 12-hour clock (`Sun Oct 25 03:51:28 AM PDT 2026`), and the path, Git, language versions, and battery on the right, on a line of their own when the terminal is too narrow for both. Slow parts, such as Git, fill in after `POSH_STREAMING` milliseconds (100 unless set, 0 for off). `update-omp` (`Update-OhMyPosh`) upgrades Oh My Posh with winget; open a new terminal afterward |
 | `ssh.ps1` | `Add-SshKey [PATH]` adds keys to the OpenSSH agent unless it already holds one |
 | `local.ps1` | Your machine's own settings, created by the `local` step and never linked |
 
@@ -501,6 +503,12 @@ The checks run linking and setup acting for Linux in a temporary home.
 - **No prompt theme:** check `oh-my-posh version`, and that `OHMYPOSH_THEME`
   names a theme that exists in `~\.config\oh-my-posh\themes`. The prompt loads
   only in interactive sessions.
+- **The prompt is slow in a Git repository, or glitches:** `POSH_STREAMING`
+  turns on Oh My Posh's [streaming](https://ohmyposh.dev/docs/configuration/streaming),
+  a beta feature, which shows the prompt before its slow parts are ready. Oh My
+  Posh keeps the prompt it generated earlier, so run `oh-my-posh cache clear` and
+  open a new terminal after first getting this profile or changing the value. Set
+  it to 0 in `local.ps1` if a terminal draws it wrong.
 - **The profile does not load:** run `init-profile.ps1`. It says whether
   `$PROFILE.CurrentUserAllHosts` is the stub or another file, which `-Force`
   backs up and replaces. The stub loads nothing until
@@ -514,6 +522,13 @@ The checks run linking and setup acting for Linux in a temporary home.
   `Measure-Command { . $PROFILE.CurrentUserAllHosts }`, then move snippets out
   of `profile.d` one at a time to find the slow one. The prompt runs
   `oh-my-posh init` once per interactive session.
+- **A newer PowerShell is out, but `winget upgrade` finds nothing:** since 7.7,
+  PowerShell for Windows comes as a package and no longer as an MSI, and the two
+  install side by side. winget can report the package as up to date while
+  terminals still start the MSI's copy in `C:\Program Files\PowerShell\7`.
+  `update-pwsh` compares the version that is running, and `update-pwsh major`
+  installs the newest and prints the command to start it, for the terminal's
+  settings. Once nothing starts the MSI's copy, you can uninstall it in Settings.
 - **homeskillet cannot create a link, or install itself:** Developer Mode is
   off. Turn it on in Settings under For developers, which `homeskillet prepare`
   opens for you, or with `enable-developer-mode.ps1`.
