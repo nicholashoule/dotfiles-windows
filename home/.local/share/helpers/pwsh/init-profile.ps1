@@ -1,27 +1,22 @@
-# Create the stub PowerShell runs as the current user's profile, which loads the
-# dotfiles' profile from $HOME\.config\powershell\profile.ps1.
+# Create the stub PowerShell runs as the current user's profile, which loads the dotfiles' profile from
+# $HOME\.config\powershell\profile.ps1.
 # Author: Nicholas Houle (https://github.com/nicholashoule)
 #
 # Usage: init-profile.ps1 [-Path FILE] [-DryRun] [-Force]
 #
-# On Windows, PowerShell reads a user's profile only from Documents\PowerShell,
-# and OneDrive may redirect Documents into the folder it syncs. So the dotfiles
-# keep the profile in $HOME\.config\powershell, and this helper writes only a
-# stub that dot-sources it where PowerShell looks: FILE, or by default
-# $PROFILE.CurrentUserAllHosts, wherever Documents is. The stub is created, not
-# linked, so no link into the repository lands in a folder OneDrive syncs, and
-# on a machine without the dotfiles it loads nothing. An existing file,
-# including a link, is left unchanged unless -Force is given; then it is renamed
-# to FILE.bak.DATE-TIME first. Where PowerShell already reads the dotfiles'
-# profile directly, as on Linux and macOS, no stub is needed. The home is HOME
-# when it is set, as homeskillet sets it, and PowerShell's $HOME otherwise.
-# Exit status: 0 when the stub exists, was created, or is not needed, 1 on
-# failure, 2 for usage errors.
+# On Windows, PowerShell reads a user's profile only from Documents\PowerShell, and OneDrive may redirect Documents into
+# the folder it syncs. So the dotfiles keep the profile in $HOME\.config\powershell, and this helper writes only a stub
+# that dot-sources it where PowerShell looks: FILE, or by default $PROFILE.CurrentUserAllHosts, wherever Documents is.
+# The stub is created, not linked, so no link into the repository lands in a folder OneDrive syncs, and on a machine
+# without the dotfiles it loads nothing. An existing file, including a link, is left unchanged unless -Force is given;
+# then it is renamed to FILE.bak.DATE-TIME first. Where PowerShell already reads the dotfiles' profile directly, as on
+# Linux and macOS, no stub is needed. The home is HOME when it is set, as homeskillet sets it, and PowerShell's $HOME
+# otherwise.
+# Exit status: 0 when the stub exists, was created, or is not needed, 1 on failure, 2 for usage errors.
 # Runs on PowerShell 7.
 # https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_profiles
-# Invoke-Main and the functions it calls read these from the script scope, which
-# the analyzer does not follow. -Path is named only, and every other argument
-# lands in $Unexpected, so a stray word is a usage error instead of a FILE.
+# Invoke-Main and the functions it calls read these from the script scope, which the analyzer does not follow. -Path is
+# named only, and every other argument lands in $Unexpected, so a stray word is a usage error instead of a FILE.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'Invoke-Main reads the parameters')]
 [CmdletBinding(PositionalBinding = $false)]
@@ -48,15 +43,22 @@ function Write-Usage {
     'would happen.'
 }
 
-# Get-Stub prints the stub. It names the profile through $HOME, so it follows
-# the user it runs as, and loads nothing where the profile does not exist.
+# Stop-Usage MESSAGE prints MESSAGE and the usage to stderr, and exits with status 2.
+function Stop-Usage {
+    param([string]$Message)
+    [Console]::Error.WriteLine("init-profile.ps1: $Message")
+    Write-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }
+    exit 2
+}
+
+# Get-Stub prints the stub. It names the profile through $HOME, so it follows the user it runs as, and loads nothing
+# where the profile does not exist.
 function Get-Stub {
     @'
-# Loads the PowerShell profile from the dotfiles, $HOME\.config\powershell\profile.ps1.
-# PowerShell reads a user's profile only from Documents\PowerShell, which OneDrive
-# may redirect and sync, so only this stub lives here. The dotfiles' profile
-# setup step (init-profile.ps1) created it and replaces it only with -Force; it
-# loads nothing on a machine without the dotfiles.
+# Loads the PowerShell profile from the dotfiles, $HOME\.config\powershell\profile.ps1. PowerShell reads a user's
+# profile only from Documents\PowerShell, which OneDrive may redirect and sync, so only this stub lives here. The
+# dotfiles' profile setup step (init-profile.ps1) created it and replaces it only with -Force; it loads nothing on a
+# machine without the dotfiles.
 # https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_profiles
 if (Test-Path -LiteralPath "$HOME/.config/powershell/profile.ps1" -PathType Leaf) {
     . "$HOME/.config/powershell/profile.ps1"
@@ -64,8 +66,7 @@ if (Test-Path -LiteralPath "$HOME/.config/powershell/profile.ps1" -PathType Leaf
 '@
 }
 
-# Get-BackupPath FILE prints an unused backup name for FILE:
-# FILE.bak.YYYYMMDD-HHMMSS, with .N added when that is taken.
+# Get-BackupPath FILE prints an unused backup name for FILE: FILE.bak.YYYYMMDD-HHMMSS, with .N added when that is taken.
 function Get-BackupPath {
     param([string]$File)
     $base = "$File.bak.$(Get-Date -Format 'yyyyMMdd-HHmmss')"
@@ -78,9 +79,8 @@ function Get-BackupPath {
     $path
 }
 
-# Write-NewFile FILE TEXT creates FILE holding TEXT and a final newline, so a
-# line appended later starts a line of its own, as UTF-8 without a byte-order
-# mark. It fails, instead of replacing a file that appeared meanwhile.
+# Write-NewFile FILE TEXT creates FILE holding TEXT and a final newline, so a line appended later starts a line of its
+# own, as UTF-8 without a byte-order mark. It fails, instead of replacing a file that appeared meanwhile.
 function Write-NewFile {
     param([string]$File, [string]$Text)
     $stream = [System.IO.File]::Open($File, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
@@ -92,8 +92,7 @@ function Write-NewFile {
     }
 }
 
-# Test-Stub FILE reports whether FILE is a regular file holding the stub, in
-# either line ending.
+# Test-Stub FILE reports whether FILE is a regular file holding the stub, in either line ending.
 function Test-Stub {
     param([string]$File)
     $item = Get-Item -LiteralPath $File -Force -ErrorAction SilentlyContinue
@@ -101,9 +100,8 @@ function Test-Stub {
     ((Get-Content -LiteralPath $File -Raw) -replace "`r`n", "`n") -ceq ((Get-Stub) + "`n")
 }
 
-# Invoke-Main checks the arguments, finds the profile PowerShell runs, backs up
-# an existing one when -Force asks to replace it, and creates the stub unless
-# one exists.
+# Invoke-Main checks the arguments, finds the profile PowerShell runs, backs up an existing one when -Force asks to
+# replace it, and creates the stub unless one exists.
 function Invoke-Main {
     param([object[]]$Unexpected)
     if ($Help) {
@@ -111,8 +109,7 @@ function Invoke-Main {
         exit 0
     }
     if ($Unexpected.Count) {
-        Write-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }
-        exit 2
+        Stop-Usage "unexpected argument $($Unexpected -join ' ')"
     }
     $homeDir = if ($env:HOME) { $env:HOME } else { $HOME }
     if (-not $homeDir -or -not (Test-Path -LiteralPath $homeDir -PathType Container)) {
@@ -158,8 +155,8 @@ function Invoke-Main {
     } catch {
         Stop-Helper "could not create ${stubDir}: $($_.Exception.Message)"
     }
-    # A rename, not a copy: a link is kept as a link, and the new file is never
-    # written through it into whatever it points to.
+    # A rename, not a copy: a link is kept as a link, and the new file is never written through it into whatever it
+    # points to.
     if ($backup) {
         try {
             Move-Item -LiteralPath $stubFile -Destination $backup

@@ -1,15 +1,15 @@
 # GnuPG
 # https://www.gnupg.org/documentation/manuals/gnupg/
-# Helpers for signing Git commits; each needs gpg on PATH, which tools.psd1
-# installs. new-gpg-key -h and git-sign-key -h print examples.
+# Helpers for signing Git commits; each needs gpg on PATH, which packages.psd1 installs. new-gpg-key -h and git-sign-key
+# -h print examples.
 #   new-gpg-key [-Name N] [-Email E] [-Years 1|2|3|5|10]  create an Ed25519 signing key
 #   gpg-key-1y, gpg-key-5y, gpg-key-10y                  the same, with that expiry
 #   gpg-keyid [ID], gpg-keyid-short [ID]                 list secret key IDs
 #   gpg-pub [ID] [-Clipboard], gpg-pub-copy [ID]         print or copy public keys
 #   git-sign-key [-KeyId K | -Email E] [-Local]          make Git sign commits
 
-# New-GpgSigningKey (new-gpg-key) creates an Ed25519 signing key, by default for
-# Git's author identity variables and with a one-year expiry.
+# New-GpgSigningKey (new-gpg-key) creates an Ed25519 signing key, by default for Git's author identity variables and
+# with a one-year expiry.
 function New-GpgSigningKey {
     param(
         [Alias('h')]
@@ -48,9 +48,8 @@ Set-Alias gpg-key-1y New-GpgSigningKey1Y
 Set-Alias gpg-key-5y New-GpgSigningKey5Y
 Set-Alias gpg-key-10y New-GpgSigningKey10Y
 
-# Get-GpgPublicKey (gpg-pub) prints the armored public key for an identity (an
-# email, user ID, or key ID), or every public key without one; -Clipboard copies
-# it instead. Copy-GpgPublicKey (gpg-pub-copy) is gpg-pub -Clipboard.
+# Get-GpgPublicKey (gpg-pub) prints the armored public key for an identity (an email, user ID, or key ID), or every
+# public key without one; -Clipboard copies it instead. Copy-GpgPublicKey (gpg-pub-copy) is gpg-pub -Clipboard.
 function Get-GpgPublicKey {
     param(
         [string]$Identity,
@@ -79,9 +78,8 @@ function Copy-GpgPublicKey {
 }
 Set-Alias gpg-pub-copy Copy-GpgPublicKey
 
-# Get-GpgKeyId (gpg-keyid) lists secret keys with long key IDs, the form
-# git-sign-key wants, for one identity or all; -Short (gpg-keyid-short) lists
-# 8-character IDs.
+# Get-GpgKeyId (gpg-keyid) lists secret keys with long key IDs, the form git-sign-key wants, for one identity or all;
+# -Short (gpg-keyid-short) lists 8-character IDs.
 function Get-GpgKeyId {
     param(
         [string]$Identity,
@@ -103,9 +101,8 @@ function Get-GpgKeyIdShort {
 }
 Set-Alias gpg-keyid-short Get-GpgKeyIdShort
 
-# Set-GitGpgSigningKey (git-sign-key) makes Git sign commits with a GnuPG key,
-# globally or with -Local for the current repository: the key from -KeyId, or
-# piped from gpg-keyid, or else the first secret key, for -Email if given. It
+# Set-GitGpgSigningKey (git-sign-key) makes Git sign commits with a GnuPG key, globally or with -Local for the current
+# repository: the key from -KeyId, or piped from gpg-keyid, or else the first secret key, for -Email if given. It
 # records gpg's full path, so Git finds it whatever PATH Git starts with.
 function Set-GitGpgSigningKey {
     [CmdletBinding()]

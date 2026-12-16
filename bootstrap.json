@@ -10,16 +10,69 @@
       "provides": "pwsh"
     },
     {
-      "name": "winget-tools",
+      "name": "packages",
       "run": [
-        "pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-tools.ps1",
-        "-Path", "home/.config/winget/tools.psd1", "-NoUpgrade"
+        "pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-packages.ps1",
+        "-Path", "home/.config/winget/packages.psd1", "-NoUpgrade"
       ],
-      "inputs": ["home/.config/winget/tools.psd1", "home/.local/share/helpers/pwsh/install-tools.ps1"]
+      "inputs": ["home/.config/winget/packages.psd1", "home/.local/share/helpers/pwsh/install-packages.ps1"]
+    },
+    {
+      "name": "vscode",
+      "run": [
+        "pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-vscode.ps1",
+        "-Path", "home/.config/vscode/extensions.txt"
+      ],
+      "inputs": ["home/.config/vscode/extensions.txt", "home/.local/share/helpers/pwsh/install-vscode.ps1"]
+    },
+    {
+      "name": "vscode-ai",
+      "run": [
+        "pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-vscode.ps1",
+        "-Path", "home/.config/vscode/extensions-ai.txt"
+      ],
+      "inputs": ["home/.config/vscode/extensions-ai.txt", "home/.local/share/helpers/pwsh/install-vscode.ps1"]
+    },
+    {
+      "name": "vscode-additional",
+      "run": [
+        "pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-vscode.ps1",
+        "-Path", "home/.config/vscode/extensions-additional.txt"
+      ],
+      "inputs": ["home/.config/vscode/extensions-additional.txt", "home/.local/share/helpers/pwsh/install-vscode.ps1"]
+    },
+    {
+      "name": "vscode-devtools",
+      "run": [
+        "pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-vscode.ps1",
+        "-Path", "home/.config/vscode/extensions-devtools.txt"
+      ],
+      "inputs": ["home/.config/vscode/extensions-devtools.txt", "home/.local/share/helpers/pwsh/install-vscode.ps1"]
+    },
+    {
+      "name": "vscode-replaced",
+      "run": [
+        "pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-vscode.ps1",
+        "-Remove", "-Path", "home/.config/vscode/extensions-replaced.txt"
+      ],
+      "inputs": ["home/.config/vscode/extensions-replaced.txt", "home/.local/share/helpers/pwsh/install-vscode.ps1"]
+    },
+    {
+      "name": "vscode-settings",
+      "run": ["pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/init-vscode.ps1"],
+      "inputs": ["home/.local/share/helpers/pwsh/init-vscode.ps1"]
+    },
+    {
+      "name": "oh-my-posh",
+      "run": [
+        "winget", "install", "--id", "JanDeDobbeleer.OhMyPosh", "--exact", "--source", "winget",
+        "--accept-source-agreements", "--accept-package-agreements"
+      ],
+      "provides": "oh-my-posh"
     },
     {
       "name": "meslo-nerd-font",
-      "run": ["oh-my-posh", "font", "install", "Meslo"],
+      "run": ["pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-font.ps1"],
       "creates": "AppData/Local/Microsoft/Windows/Fonts/MesloLGMNerdFont-Regular.ttf"
     },
     {
@@ -29,7 +82,7 @@
     },
     {
       "name": "go",
-      "run": ["pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-golang.ps1"],
+      "run": ["pwsh", "-NoLogo", "-NoProfile", "-File", "home/.local/share/helpers/pwsh/install-go.ps1"],
       "provides": "go"
     },
     {
@@ -38,10 +91,10 @@
       "creates": ".local/bin/python.exe"
     },
     {
-      "name": "wsl-apt-packages",
-      "run": ["bash", "home/wsl/.local/share/helpers/sh/install-apt-packages.sh", "home/wsl/.config/apt/packages"],
+      "name": "wsl-packages",
+      "run": ["bash", "home/wsl/.local/share/helpers/sh/install-packages.sh", "home/wsl/.config/dotfiles/packages.txt"],
       "platforms": ["linux"],
-      "inputs": ["home/wsl/.config/apt/packages", "home/wsl/.local/share/helpers/sh/install-apt-packages.sh"]
+      "inputs": ["home/wsl/.config/dotfiles/packages.txt", "home/wsl/.local/share/helpers/sh/install-packages.sh"]
     },
     {
       "name": "wsl-oh-my-posh",

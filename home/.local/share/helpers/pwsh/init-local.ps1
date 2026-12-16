@@ -1,23 +1,18 @@
-# Create the starter $HOME\.config\powershell\profile.d\local.ps1, for this machine's
-# own settings.
+# Create the starter $HOME\.config\powershell\profile.d\local.ps1, for this machine's own settings.
 # Author: Nicholas Houle (https://github.com/nicholashoule)
 #
 # Usage: init-local.ps1 [-DryRun] [-Force]
 #
-# profile.ps1 dot-sources every *.ps1 file in $HOME\.config\powershell\profile.d,
-# and local.ps1 is the one there for settings that belong to this machine only,
-# so it is created here instead of linked from the public dotfiles repository.
-# The starter holds only comments: examples of the overrides the dotfiles
-# support, to uncomment. An existing local.ps1, including a link, is left
-# unchanged unless -Force is given; then it is renamed to
-# local.ps1.bak.DATE-TIME first. profile.d must be a real directory, because a
-# linked one could lead into the repository. The home is HOME when it is set, as
-# homeskillet sets it, and PowerShell's $HOME otherwise.
+# profile.ps1 dot-sources every *.ps1 file in $HOME\.config\powershell\profile.d, and local.ps1 is the one there for
+# settings that belong to this machine only, so it is created here instead of linked from the public dotfiles
+# repository. The starter holds only comments: examples of the overrides the dotfiles support, to uncomment. An existing
+# local.ps1, including a link, is left unchanged unless -Force is given; then it is renamed to local.ps1.bak.DATE-TIME
+# first. profile.d must be a real directory, because a linked one could lead into the repository. The home is HOME when
+# it is set, as homeskillet sets it, and PowerShell's $HOME otherwise.
 # Exit status: 0 when the file exists or was created, 1 on failure, 2 for usage errors.
 # Runs on PowerShell 7.
 # https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_profiles
-# Invoke-Main and the functions it calls read these from the script scope, which
-# the analyzer does not follow.
+# Invoke-Main and the functions it calls read these from the script scope, which the analyzer does not follow.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'Invoke-Main reads the parameters')]
 param([switch]$DryRun, [switch]$Force, [switch]$Help)
@@ -39,38 +34,41 @@ function Write-Usage {
     'existing one and replaces it; -DryRun only reports what would happen.'
 }
 
-# Get-Starter prints the starter file: comments only, so it changes nothing
-# until you uncomment a line.
+# Stop-Usage MESSAGE prints MESSAGE and the usage to stderr, and exits with status 2.
+function Stop-Usage {
+    param([string]$Message)
+    [Console]::Error.WriteLine("init-local.ps1: $Message")
+    Write-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }
+    exit 2
+}
+
+# Get-Starter prints the starter file: comments only, so it changes nothing until you uncomment a line.
 function Get-Starter {
     @'
-# Settings for this machine only. The dotfiles' local setup step (init-local.ps1)
-# created this file and never links or replaces it, so nothing here reaches the
-# public repository. Uncomment what you need.
-#
-# profile.ps1 dot-sources it with the other files in
-# $HOME\.config\powershell\profile.d, in alphabetical order. A file that sorts after
-# it, such as oh-my-posh.ps1, reads its settings while loading; one that sorts
-# before it, such as 00-psreadline.ps1, has already run, so a setting here
-# replaces that file's. Credentials belong in each tool's own files, not here;
-# for GITHUB_TOKEN, run Set-GitHubToken.
+# Settings for this machine only. profile.ps1 loads this file with profile.d; the dotfiles created it once and never
+# link it. Uncomment what you need.
 
-# Prompt theme: the name of a theme in $HOME\.config\oh-my-posh\themes, without
-# .omp.json, or a path to any theme file.
+# Prompt theme: a theme in ~\.config\oh-my-posh\themes, or a theme file's path.
 # $env:OHMYPOSH_THEME = 'bubbles'
 
-# PSReadLine, in interactive sessions: replace a setting from 00-psreadline.ps1.
-# if (Get-Module PSReadLine) { Set-PSReadLineOption -PredictionViewStyle InlineView }
+# Another prompt instead: turn Oh My Posh off, then start yours.
+# $env:OHMYPOSH_THEME = 'none'; Invoke-Expression (&starship init powershell)
+
+# PSReadLine, in interactive sessions: replace a setting from 00-psreadline.ps1. if (Get-Module PSReadLine) {
+# Set-PSReadLineOption -PredictionViewStyle InlineView }
 
 # A directory first on PATH.
 # $env:PATH = "$HOME\opt\tool\bin;$env:PATH"
 
 # Commands for this machine.
 # function proj { Set-Location "$HOME\projects" }
+
+# Completion for another tool, from its own generator.
+# Register-LazyCompletion helm { helm completion powershell }
 '@
 }
 
-# Get-BackupPath FILE prints an unused backup name for FILE:
-# FILE.bak.YYYYMMDD-HHMMSS, with .N added when that is taken.
+# Get-BackupPath FILE prints an unused backup name for FILE: FILE.bak.YYYYMMDD-HHMMSS, with .N added when that is taken.
 function Get-BackupPath {
     param([string]$File)
     $base = "$File.bak.$(Get-Date -Format 'yyyyMMdd-HHmmss')"
@@ -83,9 +81,8 @@ function Get-BackupPath {
     $path
 }
 
-# Write-NewFile FILE TEXT creates FILE holding TEXT and a final newline, so a
-# line appended later starts a line of its own, as UTF-8 without a byte-order
-# mark. It fails, instead of replacing a file that appeared meanwhile.
+# Write-NewFile FILE TEXT creates FILE holding TEXT and a final newline, so a line appended later starts a line of its
+# own, as UTF-8 without a byte-order mark. It fails, instead of replacing a file that appeared meanwhile.
 function Write-NewFile {
     param([string]$File, [string]$Text)
     $stream = [System.IO.File]::Open($File, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
@@ -97,8 +94,8 @@ function Write-NewFile {
     }
 }
 
-# Invoke-Main checks the arguments, backs up an existing local.ps1 when -Force
-# asks to replace it, and creates the starter unless one exists.
+# Invoke-Main checks the arguments, backs up an existing local.ps1 when -Force asks to replace it, and creates the
+# starter unless one exists.
 function Invoke-Main {
     param([object[]]$Unexpected)
     if ($Help) {
@@ -106,8 +103,7 @@ function Invoke-Main {
         exit 0
     }
     if ($Unexpected.Count) {
-        Write-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }
-        exit 2
+        Stop-Usage "unexpected argument $($Unexpected -join ' ')"
     }
     $homeDir = if ($env:HOME) { $env:HOME } else { $HOME }
     if (-not $homeDir -or -not (Test-Path -LiteralPath $homeDir -PathType Container)) {
@@ -141,8 +137,8 @@ function Invoke-Main {
     } catch {
         Stop-Helper "could not create ${localDir}: $($_.Exception.Message)"
     }
-    # A rename, not a copy: a link is kept as a link, and the new file is never
-    # written through it into whatever it points to.
+    # A rename, not a copy: a link is kept as a link, and the new file is never written through it into whatever it
+    # points to.
     if ($backup) {
         try {
             Move-Item -LiteralPath $localFile -Destination $backup

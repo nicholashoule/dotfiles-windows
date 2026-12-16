@@ -1,28 +1,23 @@
-# Turn on the Windows Subsystem for Linux (WSL) and install a Linux
-# distribution, whose home `homeskillet wsl` links from home/wsl.
+# Turn on the Windows Subsystem for Linux (WSL) and install a Linux distribution, whose home `homeskillet wsl` links
+# from home/wsl.
 # Author: Nicholas Houle (https://github.com/nicholashoule)
 #
 # Usage: enable-wsl.ps1 [-Distribution NAME | -NoDistribution] [-DryRun]
 #
-# Runs Microsoft's `wsl --install` in two parts. Turning WSL on changes Windows
-# features and needs administrator rights, so `wsl --install --no-distribution`
-# runs in a copy of wsl started as administrator, which Windows asks you to
-# approve; homeskillet refuses to run as one. The distribution, Ubuntu unless
-# -Distribution names another from `wsl --list --online`, then installs as you,
-# since each user has their own, without starting it (--no-launch): run `wsl`
-# afterward to create its user. -NoDistribution stops after the first part.
-# It checks first, as a standard user can: whether `wsl --version` runs, whether
-# the Virtual Machine Platform feature that WSL 2 needs is on, and whether
-# Windows is waiting for a restart. What is on already is left alone, and while
-# WSL is turned on but waiting for that restart, it says so instead of asking
-# for administrator rights again; running it after the restart finishes the
-# install. -DryRun reports what would change.
-# Exit status: 0 when WSL is on and the distribution installed, or a restart is
-# needed first, which it says, 1 on failure, 2 for usage errors.
+# Runs Microsoft's `wsl --install` in two parts. Turning WSL on changes Windows features and needs administrator rights,
+# so `wsl --install --no-distribution` runs in a copy of wsl started as administrator, which Windows asks you to
+# approve; homeskillet refuses to run as one. The distribution, Ubuntu unless -Distribution names another from `wsl
+# --list --online`, then installs as you, since each user has their own, without starting it (--no-launch): run `wsl`
+# afterward to create its user. -NoDistribution stops after the first part. It checks first, as a standard user can:
+# whether `wsl --version` runs, whether the Virtual Machine Platform feature that WSL 2 needs is on, and whether Windows
+# is waiting for a restart. What is on already is left alone, and while WSL is turned on but waiting for that restart,
+# it says so instead of asking for administrator rights again; running it after the restart finishes the install.
+# -DryRun reports what would change.
+# Exit status: 0 when WSL is on and the distribution installed, or a restart is needed first, which it says, 1 on
+# failure, 2 for usage errors.
 # Runs on PowerShell 7 on Windows.
 # https://learn.microsoft.com/windows/wsl/install
-# Invoke-Main and the functions it calls read these from the script scope, which
-# the analyzer does not follow.
+# Invoke-Main and the functions it calls read these from the script scope, which the analyzer does not follow.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'Invoke-Main reads the parameters')]
 param([string]$Distribution, [switch]$NoDistribution, [switch]$DryRun, [switch]$Help)
@@ -47,8 +42,7 @@ function Write-Usage {
     '--online), or none with -NoDistribution. -DryRun reports what would change.'
 }
 
-# Stop-Usage MESSAGE prints MESSAGE and the usage to stderr, and exits with
-# status 2.
+# Stop-Usage MESSAGE prints MESSAGE and the usage to stderr, and exits with status 2.
 function Stop-Usage {
     param([string]$Message)
     [Console]::Error.WriteLine("enable-wsl.ps1: $Message")
@@ -56,17 +50,16 @@ function Stop-Usage {
     exit 2
 }
 
-# Test-Wsl reports whether the WSL package is installed and runs: `wsl
-# --version` fails with the wsl.exe Windows ships before WSL is installed.
+# Test-Wsl reports whether the WSL package is installed and runs: `wsl --version` fails with the wsl.exe Windows ships
+# before WSL is installed.
 function Test-Wsl {
     if (-not (Get-Command wsl.exe -CommandType Application -ErrorAction SilentlyContinue)) { return $false }
     $null = wsl.exe --version 2>&1
     $LASTEXITCODE -eq 0
 }
 
-# Test-Feature NAME reports whether the Windows optional feature NAME is on, or
-# prints nothing when Windows does not say. Unlike DISM, this needs no
-# administrator rights.
+# Test-Feature NAME reports whether the Windows optional feature NAME is on, or prints nothing when Windows does not
+# say. Unlike DISM, this needs no administrator rights.
 function Test-Feature {
     param([string]$Name)
     try {
@@ -78,18 +71,16 @@ function Test-Feature {
     if ($feature) { $feature.InstallState -eq 1 }
 }
 
-# Test-RestartPending reports whether Windows waits for a restart to finish
-# changing its components, as it does after turning a feature on.
+# Test-RestartPending reports whether Windows waits for a restart to finish changing its components, as it does after
+# turning a feature on.
 function Test-RestartPending {
     Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
 }
 
-# Get-WslState decides what WSL needs from what Test-Wsl, Test-Feature for the
-# Virtual Machine Platform (-Platform) and WSL (-Subsystem) features, and
-# Test-RestartPending found, where a feature Windows does not report is $null:
+# Get-WslState decides what WSL needs from what Test-Wsl, Test-Feature for the Virtual Machine Platform (-Platform) and
+# WSL (-Subsystem) features, and Test-RestartPending found, where a feature Windows does not report is $null:
 #   on       the package runs and the platform is not known to be off
-#   restart  part of WSL is on and Windows waits for a restart, which turning
-#            it on again would not replace
+#   restart  part of WSL is on and Windows waits for a restart, which turning it on again would not replace
 #   off      anything else, including a restart pending with no part of WSL on
 function Get-WslState {
     param([bool]$Package, [object]$Platform, [object]$Subsystem, [bool]$RestartPending)
@@ -122,8 +113,8 @@ function Get-Distribution {
     }
 }
 
-# Invoke-Main checks the arguments, turns WSL on as administrator when it is
-# off, and installs the distribution as the current user when it is missing.
+# Invoke-Main checks the arguments, turns WSL on as administrator when it is off, and installs the distribution as the
+# current user when it is missing.
 function Invoke-Main {
     param([object[]]$Unexpected)
     if ($Help) {
@@ -131,7 +122,7 @@ function Invoke-Main {
         exit 0
     }
     if ($Unexpected.Count) {
-        Stop-Usage "unexpected argument: $($Unexpected -join ' ')"
+        Stop-Usage "unexpected argument $($Unexpected -join ' ')"
     }
     if ($Distribution -and $NoDistribution) {
         Stop-Usage 'give -Distribution or -NoDistribution, not both'
@@ -174,8 +165,7 @@ function Invoke-Main {
         if ($process.ExitCode -notin 0, 3010) {
             Stop-Helper "wsl --install --no-distribution failed with exit status $($process.ExitCode)"
         }
-        # A restart Windows waits for now is almost surely for WSL, even if the
-        # feature already reads as on.
+        # A restart Windows waits for now is almost surely for WSL, even if the feature already reads as on.
         if ($process.ExitCode -eq 3010 -or (Read-WslState) -ne 'on' -or (Test-RestartPending)) {
             Write-Restart $wanted
             exit 0
@@ -197,9 +187,8 @@ function Invoke-Main {
     "WSL is on, and $name is installed; run wsl to start it and create its user."
 }
 
-# Run from PATH in a session, the helper shares that session's environment, so
-# the WSL_UTF8 that Invoke-Main sets is put back afterward, even on exit.
-# Dot-sourced, as the checks do to test Get-WslState, it only defines functions.
+# Run from PATH in a session, the helper shares that session's environment, so the WSL_UTF8 that Invoke-Main sets is put
+# back afterward, even on exit. Dot-sourced, as the checks do to test Get-WslState, it only defines functions.
 if ($MyInvocation.InvocationName -ne '.') {
     $savedWslUtf8 = $env:WSL_UTF8
     try {
