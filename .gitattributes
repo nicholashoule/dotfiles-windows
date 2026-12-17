@@ -1,6 +1,6 @@
-# Line endings: LF everywhere, including on Windows checkouts. PowerShell, Git for
-# Windows, and Windows Terminal all read LF, and one ending everywhere keeps the
-# files identical to the ones shared with dotfiles-linux and dotfiles-macos.
+# Line endings: LF everywhere, including on Windows checkouts. PowerShell, Git for Windows, and Windows Terminal all
+# read LF, and one ending everywhere keeps the files identical to the ones shared with dotfiles-linux and
+# dotfiles-macos.
 # https://git-scm.com/docs/gitattributes
 * text=auto eol=lf
 

@@ -1,15 +1,19 @@
 # Oh My Posh
 # https://ohmyposh.dev/docs/installation/prompt
 # Themes: https://ohmyposh.dev/docs/themes
-# Font: set the terminal to a Nerd Font (the meslo-nerd-font setup step installs
-# one, and the Windows Terminal fragment selects it).
-# OHMYPOSH_THEME picks the theme, as on Linux and macOS: the name of a theme in
-# ~\.config\oh-my-posh\themes (without .omp.json; bubblesextra by default) or a
-# path to any theme file. Set it in local.ps1, which loads earlier, or in your
-# user environment variables. A theme file that does not exist leaves the plain
-# prompt. The prompt loads only in interactive sessions, where the console has
-# loaded PSReadLine, so `pwsh -Command` skips its cost. The generated prompt runs
-# only if `oh-my-posh init` produced it successfully.
+# Font: set the terminal to a Nerd Font (the meslo-nerd-font setup step installs one, and the Windows Terminal fragment
+# selects it).
+# OHMYPOSH_THEME picks the theme, as on Linux and macOS: the name of a theme in ~\.config\oh-my-posh\themes (without
+# .omp.json; bubblesextra by default) or a path to any theme file. Set it in local.ps1, which loads earlier, or in your
+# user environment variables. Without Oh My Posh, or with a theme that does not exist, such as none, PowerShell's own
+# prompt stays, for another prompt to replace. The prompt loads only in interactive sessions, where the console has
+# loaded PSReadLine, so `pwsh -Command` skips its cost. The generated prompt runs only if `oh-my-posh init` produced it
+# successfully.
+# POSH_STREAMING, 100 unless set, is how many milliseconds the prompt waits for slow parts, such as Git, before it
+# appears and they fill in. One background process then serves the session's prompts, instead of a new one for each,
+# which is most of a prompt's cost on Windows. Set 0 to turn it off. Oh My Posh keeps the prompt it generated, so run
+# `oh-my-posh cache clear` after changing this.
+# https://ohmyposh.dev/docs/configuration/streaming
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingInvokeExpression', '',
     Justification = 'Oh My Posh documents running its generated prompt with Invoke-Expression')]
 param()
@@ -20,6 +24,7 @@ if ((Get-Module PSReadLine) -and (Get-Command oh-my-posh -ErrorAction Ignore)) {
         $ohMyPoshTheme = Join-Path $HOME ".config/oh-my-posh/themes/$ohMyPoshTheme.omp.json"
     }
     if (Test-Path -LiteralPath $ohMyPoshTheme -PathType Leaf) {
+        if (-not $env:POSH_STREAMING) { $env:POSH_STREAMING = '100' }
         # An oh-my-posh that cannot start throws; the plain prompt stays, silently.
         $ohMyPoshInit = try { oh-my-posh init pwsh --config $ohMyPoshTheme } catch { $null }
         if ($LASTEXITCODE -eq 0 -and $ohMyPoshInit) {
@@ -29,8 +34,14 @@ if ((Get-Module PSReadLine) -and (Get-Command oh-my-posh -ErrorAction Ignore)) {
     Remove-Variable ohMyPoshTheme, ohMyPoshInit -ErrorAction Ignore
 }
 
-# Update-OhMyPosh (update-omp) upgrades Oh My Posh with winget, in every session.
-# Open a new terminal afterward to load the new version's prompt.
+# Update-OhMyPosh (update-omp) upgrades Oh My Posh with winget, in every session. Open a new terminal afterward to load
+# the new version's prompt.
 # https://ohmyposh.dev/docs/installation/windows
-function Update-OhMyPosh { Update-WingetPackage JanDeDobbeleer.OhMyPosh }
+function Update-OhMyPosh {
+    if (-not (Get-Command oh-my-posh -ErrorAction Ignore)) {
+        Write-Warning 'Oh My Posh is not installed: run the oh-my-posh setup step, or keep the prompt you have.'
+        return
+    }
+    Update-WingetPackage JanDeDobbeleer.OhMyPosh
+}
 Set-Alias update-omp Update-OhMyPosh

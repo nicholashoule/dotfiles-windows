@@ -1,25 +1,21 @@
-# Install or upgrade every winget package that tools.psd1 lists.
+# Install or upgrade every winget package that packages.psd1 lists.
 # Author: Nicholas Houle (https://github.com/nicholashoule)
 #
-# Usage: install-tools.ps1 [-Path FILE] [-NoUpgrade] [-DryRun]
+# Usage: install-packages.ps1 [-Path FILE] [-NoUpgrade] [-DryRun]
 #
-# Reads the list, ~\.config\winget\tools.psd1 unless -Path names another, and
-# asks winget once which packages are installed (`winget export`). It runs
-# `winget install --id ID --exact --source winget` for each package that is
-# missing and, unless -NoUpgrade is given, for each that is installed, which
-# upgrades it when a newer version exists; -NoUpgrade leaves installed packages
-# alone without running winget for them. Each package gets one line saying what
-# happened, and winget's own output is shown only for a package that failed. A
-# package that is up to date, or that winget cannot upgrade, counts as done.
-# Every package is tried, and the helper fails if any did. winget adds programs
-# to PATH for new processes only, so open a new terminal to use them. -DryRun
-# prints each command without running it, and needs no winget.
+# Reads the list, ~\.config\winget\packages.psd1 unless -Path names another, and asks winget once which packages are
+# installed (`winget export`). It runs `winget install --id ID --exact --source winget` for each package that is missing
+# and, unless -NoUpgrade is given, for each that is installed, which upgrades it when a newer version exists; -NoUpgrade
+# leaves installed packages alone without running winget for them. Each package gets one line saying what happened, and
+# winget's own output is shown only for a package that failed. A package that is up to date, or that winget cannot
+# upgrade, counts as done. Every package is tried, and the helper fails if any did. winget adds programs to PATH for new
+# processes only, so open a new terminal to use them. -DryRun prints each command without running it, and needs no
+# winget.
 # Exit status: 0 when every package is installed, 1 on failure, 2 for usage errors.
 # Runs on PowerShell 7.
 # https://learn.microsoft.com/windows/package-manager/winget/install
-# Invoke-Main and the functions it calls read these from the script scope, which
-# the analyzer does not follow. -Path is named only, and every other argument
-# lands in $Unexpected, so a stray word is a usage error instead of a FILE.
+# Invoke-Main and the functions it calls read these from the script scope, which the analyzer does not follow. -Path is
+# named only, and every other argument lands in $Unexpected, so a stray word is a usage error instead of a FILE.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'Invoke-Main reads the parameters')]
 [CmdletBinding(PositionalBinding = $false)]
@@ -30,8 +26,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# winget's exit codes that leave a package installed, and what each means;
-# `winget error CODE` describes any code. Every other nonzero code is a failure.
+# winget's exit codes that leave a package installed, and what each means; `winget error CODE` describes any code. Every
+# other nonzero code is a failure.
 $Done = @{
     0x8A15002B = 'up to date'
     0x8A150061 = 'already installed'
@@ -44,23 +40,30 @@ $Done = @{
 # Stop-Helper MESSAGE prints an error message and exits with status 1.
 function Stop-Helper {
     param([string]$Message)
-    [Console]::Error.WriteLine("install-tools.ps1: $Message")
+    [Console]::Error.WriteLine("install-packages.ps1: $Message")
     exit 1
 }
 
 # Write-Usage prints the usage line and what the helper does.
 function Write-Usage {
-    'Usage: install-tools.ps1 [-Path FILE] [-NoUpgrade] [-DryRun]'
-    'Installs and upgrades every winget package ~\.config\winget\tools.psd1 (or'
+    'Usage: install-packages.ps1 [-Path FILE] [-NoUpgrade] [-DryRun]'
+    'Installs and upgrades every winget package ~\.config\winget\packages.psd1 (or'
     'FILE) lists. -NoUpgrade leaves installed packages alone; -DryRun prints the'
     'commands without running them.'
 }
 
-# Get-InstalledId prints the ID of each package winget finds installed, from one
-# `winget export`. When that fails it prints nothing, and every package goes
-# through winget install, which checks for itself.
+# Stop-Usage MESSAGE prints MESSAGE and the usage to stderr, and exits with status 2.
+function Stop-Usage {
+    param([string]$Message)
+    [Console]::Error.WriteLine("install-packages.ps1: $Message")
+    Write-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }
+    exit 2
+}
+
+# Get-InstalledId prints the ID of each package winget finds installed, from one `winget export`. When that fails it
+# prints nothing, and every package goes through winget install, which checks for itself.
 function Get-InstalledId {
-    $file = Join-Path ([System.IO.Path]::GetTempPath()) "install-tools.$PID.json"
+    $file = Join-Path ([System.IO.Path]::GetTempPath()) "install-packages.$PID.json"
     try {
         $null = winget export --output $file --source winget --accept-source-agreements --disable-interactivity 2>&1
         if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $file -PathType Leaf)) {
@@ -80,10 +83,9 @@ function Get-PackageName {
     if ($Package.Name) { $Package.Name } else { $Package.Id }
 }
 
-# Invoke-Winget ARGUMENTS runs winget with its output captured and prints the
-# lines that carry text, without progress bars. winget writes UTF-8, which
-# PowerShell decodes with the console's output encoding, so that is UTF-8 while
-# winget runs. $LASTEXITCODE is winget's afterward.
+# Invoke-Winget ARGUMENTS runs winget with its output captured and prints the lines that carry text, without progress
+# bars. winget writes UTF-8, which PowerShell decodes with the console's output encoding, so that is UTF-8 while winget
+# runs. $LASTEXITCODE is winget's afterward.
 function Invoke-Winget {
     param([string[]]$Arguments)
     $encoding = [Console]::OutputEncoding
@@ -106,12 +108,11 @@ function Invoke-Main {
         exit 0
     }
     if ($Unexpected.Count) {
-        Write-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }
-        exit 2
+        Stop-Usage "unexpected argument $($Unexpected -join ' ')"
     }
     if (-not $Path) {
         $homeDir = if ($env:HOME) { $env:HOME } else { $HOME }
-        $Path = Join-Path $homeDir '.config/winget/tools.psd1'
+        $Path = Join-Path $homeDir '.config/winget/packages.psd1'
     }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         Stop-Helper "$Path is missing; link this repository with homeskillet first, or pass -Path"
@@ -128,8 +129,7 @@ function Invoke-Main {
         Stop-Helper 'winget is not available: install App Installer from the Microsoft Store'
     }
 
-    # Lines go straight to the console, as the partial line below must, so they
-    # stay in order.
+    # Lines go straight to the console, as the partial line below must, so they stay in order.
     $installed = if ($DryRun) { @() } else { @(Get-InstalledId) }
     $kept = @($packages | Where-Object { $NoUpgrade -and $installed -contains $_.Id })
     if ($kept) {
@@ -147,8 +147,8 @@ function Invoke-Main {
             continue
         }
         $wasInstalled = $installed -contains $package.Id
-        # The name goes out first, so a long download or an administrator prompt
-        # shows which package it is for; the result completes the line.
+        # The name goes out first, so a long download or an administrator prompt shows which package it is for; the
+        # result completes the line.
         [Console]::Out.Write("$(Get-PackageName $package) ... ")
         $lines = @(Invoke-Winget $wingetArgs)
         $status = $LASTEXITCODE

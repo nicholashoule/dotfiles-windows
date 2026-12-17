@@ -1,30 +1,23 @@
 # Install a Go toolchain for the current user from go.dev.
 # Author: Nicholas Houle (https://github.com/nicholashoule)
 #
-# Usage: install-golang.ps1 [-Latest | VERSION] [-DryRun]
+# Usage: install-go.ps1 [-Latest | VERSION] [-DryRun]
 #
-# By default, installs the newest patch of the release one behind the latest:
-# the older of the two releases Go supports (go1.26.10 while go1.27 is current).
-# -Latest (or --latest, as on macOS) installs the newest release, and VERSION
-# (1.26.10 or go1.26.10) picks any release. Only stable releases count, ordered
-# by version number, not by their place in the list. The zip's SHA-256 comes
-# from go.dev's release list and must match before anything is unpacked. The
-# toolchain goes in $HOME\.local\share\go (or GO_INSTALL_DIR), replacing an older
-# one only after the new one runs. Running it again moves to a newer patch once
-# there is one (go1.26.11 after go1.26.10); a toolchain already at that version,
-# by its VERSION file, is left alone, as is a newer one unless VERSION names
-# the older release, and a directory there that is not a Go toolchain is never
-# replaced. -DryRun reports what would be installed, on any
-# system, and downloads only the release list; GO_RELEASE_LIST names a file to
-# read that list from instead, as the checks do. golang.ps1 puts this toolchain
-# first on PATH in PowerShell and turns Go's telemetry off; nothing here changes
-# your saved PATH. The home is HOME when it is set, as homeskillet sets it, and
-# PowerShell's $HOME otherwise.
+# By default, installs the newest patch of the release one behind the latest: the older of the two releases Go supports
+# (go1.26.10 while go1.27 is current). -Latest (or --latest, as on macOS) installs the newest release, and VERSION
+# (1.26.10 or go1.26.10) picks any release. Only stable releases count, ordered by version number, not by their place in
+# the list. The zip's SHA-256 comes from go.dev's release list and must match before anything is unpacked. The toolchain
+# goes in $HOME\.local\share\go (or GO_INSTALL_DIR), replacing an older one only after the new one runs. Running it
+# again moves to a newer patch once there is one (go1.26.11 after go1.26.10); a toolchain already at that version, by
+# its VERSION file, is left alone, as is a newer one unless VERSION names the older release, and a directory there that
+# is not a Go toolchain is never replaced. -DryRun reports what would be installed, on any system, and downloads only
+# the release list; GO_RELEASE_LIST names a file to read that list from instead, as the checks do. golang.ps1 puts this
+# toolchain first on PATH in PowerShell and turns Go's telemetry off; nothing here changes your saved PATH. The home is
+# HOME when it is set, as homeskillet sets it, and PowerShell's $HOME otherwise.
 # Exit status: 0 on success, 1 on failure, 2 for usage errors.
 # Runs on PowerShell 7 on Windows.
 # https://go.dev/doc/install
-# Invoke-Main and the functions it calls read these from the script scope, which
-# the analyzer does not follow.
+# Invoke-Main and the functions it calls read these from the script scope, which the analyzer does not follow.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
     Justification = 'Invoke-Main reads the parameters')]
 param([string]$Version, [switch]$Latest, [switch]$DryRun, [switch]$Help)
@@ -39,30 +32,28 @@ $VersionPattern = '^(go)?[0-9]+\.[0-9]+(\.[0-9]+)?$'
 # Stop-Helper MESSAGE prints an error message and exits with status 1.
 function Stop-Helper {
     param([string]$Message)
-    [Console]::Error.WriteLine("install-golang.ps1: $Message")
+    [Console]::Error.WriteLine("install-go.ps1: $Message")
     exit 1
 }
 
 # Write-Usage prints the usage line and what the helper does.
 function Write-Usage {
-    'Usage: install-golang.ps1 [-Latest | VERSION] [-DryRun]'
+    'Usage: install-go.ps1 [-Latest | VERSION] [-DryRun]'
     'Installs Go from go.dev into ~\.local\share\go (or GO_INSTALL_DIR): the newest'
     'patch of the release one behind the latest, the latest with -Latest (or'
     '--latest), or VERSION (such as 1.26.10). Rerun it to move to a newer patch.'
     '-DryRun reports what would be installed.'
 }
 
-# Stop-Usage MESSAGE prints MESSAGE and the usage to stderr, and exits with
-# status 2.
+# Stop-Usage MESSAGE prints MESSAGE and the usage to stderr, and exits with status 2.
 function Stop-Usage {
     param([string]$Message)
-    [Console]::Error.WriteLine("install-golang.ps1: $Message")
+    [Console]::Error.WriteLine("install-go.ps1: $Message")
     Write-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }
     exit 2
 }
 
-# Get-GoArch prints Go's name for this machine's CPU, or nothing for a CPU Go
-# has no Windows build for.
+# Get-GoArch prints Go's name for this machine's CPU, or nothing for a CPU Go has no Windows build for.
 function Get-GoArch {
     switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
         'X64' { 'amd64' }
@@ -78,24 +69,21 @@ function Test-Toolchain {
     (Test-Path -LiteralPath (Join-Path $Dir 'bin/go.exe') -PathType Leaf)
 }
 
-# Get-ToolchainVersion DIR prints the version a toolchain's VERSION file names
-# on its first line, such as go1.26.10.
+# Get-ToolchainVersion DIR prints the version a toolchain's VERSION file names on its first line, such as go1.26.10.
 function Get-ToolchainVersion {
     param([string]$Dir)
     "$(Get-Content -LiteralPath (Join-Path $Dir 'VERSION') -TotalCount 1)".Trim()
 }
 
-# Get-ReleaseKey VERSION prints the release VERSION belongs to, such as go1.26
-# for go1.26.10.
+# Get-ReleaseKey VERSION prints the release VERSION belongs to, such as go1.26 for go1.26.10.
 function Get-ReleaseKey {
     param([string]$Version)
     $Version -replace '^(go[0-9]+\.[0-9]+).*$', '$1'
 }
 
-# Get-GoVersion DIR prints the version the go command in DIR reports, such as
-# go1.26.10, or nothing when it does not run. GOTOOLCHAIN=local keeps it from
-# switching to, and downloading, a toolchain that a go.mod in the current
-# directory or the saved go env asks for, which would report that one instead.
+# Get-GoVersion DIR prints the version the go command in DIR reports, such as go1.26.10, or nothing when it does not
+# run. GOTOOLCHAIN=local keeps it from switching to, and downloading, a toolchain that a go.mod in the current directory
+# or the saved go env asks for, which would report that one instead.
 function Get-GoVersion {
     param([string]$Dir)
     $savedToolchain = $env:GOTOOLCHAIN
@@ -110,15 +98,15 @@ function Get-GoVersion {
     }
 }
 
-# ConvertTo-GoVersionNumber VERSION prints VERSION, such as go1.26.10, as a
-# [version], or nothing when it is not a stable release's name.
+# ConvertTo-GoVersionNumber VERSION prints VERSION, such as go1.26.10, as a [version], or nothing when it is not a
+# stable release's name.
 function ConvertTo-GoVersionNumber {
     param([string]$Version)
     if ($Version -match '^go([0-9]+\.[0-9]+(\.[0-9]+)?)$') { [version]$Matches[1] }
 }
 
-# Get-OtherGo DIR prints the first go.exe on the saved machine and user PATH
-# that is not in DIR, which programs started outside PowerShell would run first.
+# Get-OtherGo DIR prints the first go.exe on the saved machine and user PATH that is not in DIR, which programs started
+# outside PowerShell would run first.
 function Get-OtherGo {
     param([string]$Dir)
     $ours = [System.IO.Path]::GetFullPath($Dir).TrimEnd('\')
@@ -135,9 +123,8 @@ function Get-OtherGo {
     }
 }
 
-# Invoke-Main checks the arguments, picks the version from go.dev's release
-# list, downloads and checks the zip, unpacks it beside the install directory,
-# and swaps it in once it runs.
+# Invoke-Main checks the arguments, picks the version from go.dev's release list, downloads and checks the zip, unpacks
+# it beside the install directory, and swaps it in once it runs.
 function Invoke-Main {
     param([object[]]$Unexpected)
     if ($Help) {
@@ -145,7 +132,7 @@ function Invoke-Main {
         exit 0
     }
     if ($Unexpected.Count) {
-        Stop-Usage "unexpected argument: $($Unexpected -join ' ')"
+        Stop-Usage "unexpected argument $($Unexpected -join ' ')"
     }
     if ($Version -and $Version -notmatch $VersionPattern) {
         Stop-Usage "$Version is not a version such as 1.26.10"
@@ -164,9 +151,8 @@ function Invoke-Main {
         Stop-Helper "$installDir is not a Go toolchain; move it or set GO_INSTALL_DIR"
     }
 
-    # Invoke-RestMethod and ConvertFrom-Json emit a JSON array as one object, so
-    # it is assigned before @() makes it an array: @() around the call would nest
-    # it in another.
+    # Invoke-RestMethod and ConvertFrom-Json emit a JSON array as one object, so it is assigned before @() makes it an
+    # array: @() around the call would nest it in another.
     if ($env:GO_RELEASE_LIST) {
         try {
             $releases = Get-Content -LiteralPath $env:GO_RELEASE_LIST -Raw | ConvertFrom-Json
@@ -185,8 +171,8 @@ function Invoke-Main {
     if ($Version) {
         $target = 'go' + ($Version -replace '^go', '')
     } else {
-        # Stable releases by version number, newest first; the target is the
-        # newest patch of the latest release, or of the release before it.
+        # Stable releases by version number, newest first; the target is the newest patch of the latest release, or of
+        # the release before it.
         $stable = @($releases | Where-Object stable | ForEach-Object version |
             Where-Object { $_ -match '^go[0-9]+\.[0-9]+(\.[0-9]+)?$' } |
             Sort-Object { ConvertTo-GoVersionNumber $_ } -Descending)
@@ -210,8 +196,8 @@ function Invoke-Main {
             "$target is already installed in $installDir."
             exit 0
         }
-        # Only a version given by name moves to an older one, so a rerun, such as
-        # the setup step's, never undoes an install with -Latest or VERSION.
+        # Only a version given by name moves to an older one, so a rerun, such as the setup step's, never undoes an
+        # install with -Latest or VERSION.
         $installedNumber = ConvertTo-GoVersionNumber $installed
         if (-not $Version -and $installedNumber -and $installedNumber -gt (ConvertTo-GoVersionNumber $target)) {
             "$installed in $installDir is newer than $target; leaving it unchanged (give VERSION to install $target)."

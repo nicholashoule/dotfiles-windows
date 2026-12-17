@@ -1,12 +1,11 @@
 # PSReadLine
 # https://learn.microsoft.com/powershell/module/psreadline/about/about_psreadline
-# Line editing, history, and predictions. It runs first because setting EditMode
-# resets every key binding, which would undo bindings that later files, such as
-# the Oh My Posh prompt, add. The console loads PSReadLine before profiles only in
-# interactive sessions, so this leaves `pwsh -Command` alone.
-# History is saved when the session exits. Predictions come from history and any
-# predictor plugins, as a list when the window has room for one (50 columns by 5
-# rows) and inline otherwise. Tab shows every completion in a menu.
+# Line editing, history, and predictions. It runs first because setting EditMode resets every key binding, which would
+# undo bindings that later files, such as the Oh My Posh prompt, add. The console loads PSReadLine before profiles only
+# in interactive sessions, so this leaves `pwsh -Command` alone.
+# Each command is saved to the history file as it runs: a terminal that is killed, as VS Code does when it closes or
+# relaunches one, never reaches a save at exit. Predictions come from history and any predictor plugins, as a list when
+# the window has room for one (50 columns by 5 rows) and inline otherwise. Tab shows every completion in a menu.
 if (Get-Module PSReadLine) {
     $psReadLineView = 'InlineView'
     if ($Host.UI.RawUI.WindowSize.Width -ge 50 -and $Host.UI.RawUI.WindowSize.Height -ge 5) {
@@ -14,7 +13,7 @@ if (Get-Module PSReadLine) {
     }
     $psReadLineOptions = @{
         EditMode            = 'Windows'
-        HistorySaveStyle    = 'SaveAtExit'
+        HistorySaveStyle    = 'SaveIncrementally'
         PredictionSource    = 'HistoryAndPlugin'
         PredictionViewStyle = $psReadLineView
         Colors              = @{

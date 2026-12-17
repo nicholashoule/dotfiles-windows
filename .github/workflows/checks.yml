@@ -1,8 +1,7 @@
 name: Checks
 
-# The checks run on Ubuntu, whose GitHub runner images include PowerShell (pwsh)
-# and ShellCheck, with homeskillet's Linux release acting for Windows and for
-# WSL. ShellCheck lints the Bash tooling only here, since commits are made on
+# The checks run on Ubuntu, whose GitHub runner images include PowerShell (pwsh) and ShellCheck, with homeskillet's
+# Linux release acting for Windows and for WSL. ShellCheck lints the Bash tooling only here, since commits are made on
 # Windows.
 on:
   push:
@@ -32,18 +31,16 @@ jobs:
               Install-PSResource PSScriptAnalyzer -Repository PSGallery -Scope CurrentUser -TrustRepository -ErrorAction Stop
           }
 
-      # The checker the hook runs, on every tracked PowerShell file. Any nonzero
-      # status fails the step, including a missing pwsh or PSScriptAnalyzer,
-      # which the regression checks only report as skipped.
+      # The checker the hook runs, on every tracked PowerShell file. Any nonzero status fails the step, including a
+      # missing pwsh or PSScriptAnalyzer, which the regression checks only report as skipped.
       - name: PowerShell lint
         run: git ls-files -z '*.ps1' '*.psm1' '*.psd1' | xargs -0 bash scripts/check-powershell.sh
 
-      # homeskillet's Linux release, run only once it matches the SHA-256 its
-      # release's SHA256SUMS lists. Raise the version when homeskillet releases
-      # a new one; the README names the oldest the checks support.
+      # homeskillet's Linux release, run only once it matches the SHA-256 its release's SHA256SUMS lists. Raise the
+      # version when homeskillet releases a new one; the README names the oldest the checks support.
       - name: Download homeskillet
         env:
-          HOMESKILLET_VERSION: v0.4.0
+          HOMESKILLET_VERSION: v0.6.1
         run: |
           dir=$(mktemp -d)
           base="https://github.com/nicholashoule/homeskillet/releases/download/$HOMESKILLET_VERSION"
@@ -62,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The same scan the pre-commit hook runs, over every tracked file, so a
-      # commit made with --no-verify or without the hook still fails here.
+      # The same scan the pre-commit hook runs, over every tracked file, so a commit made with --no-verify or without
+      # the hook still fails here.
       - name: Secret scan
         run: bash scripts/check-secrets.sh --all

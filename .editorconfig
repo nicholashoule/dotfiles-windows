@@ -1,17 +1,17 @@
 # EditorConfig keeps every editor on this repository's conventions.
 # https://editorconfig.org
-# VS Code needs the EditorConfig extension; most other editors read this file
-# natively. AGENTS.md describes the conventions themselves.
+# Neovim, JetBrains IDEs, and GitHub's web editor read this file natively; VS Code needs the EditorConfig extension, and
+# Vim 9 ships a plugin that `packadd! editorconfig` in a vimrc turns on. AGENTS.md describes the conventions themselves.
 #
-# Each section is a glob. A glob without a slash matches a file name at any
-# depth; a glob with one is relative to this directory. When several sections
-# match a file, later ones win: general rules come first and exceptions after.
+# Each section is a glob. A glob without a slash matches a file name at any depth; a glob with one is relative to this
+# directory, so `**` stands in for "any directories". When several sections match a file, later ones win: general rules
+# come first and exceptions after them.
 
 # Stop the search here, so no .editorconfig in a parent directory applies.
 root = true
 
-# Every file: UTF-8, LF line endings (.gitattributes enforces them too), a final
-# newline, no trailing whitespace, and four-space indentation.
+# Every file: 120 columns, UTF-8, Unix line endings (.gitattributes enforces them too), a final newline, no trailing
+# whitespace, and four-space indentation.
 [*]
 charset = utf-8
 end_of_line = lf
@@ -19,27 +19,46 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
+max_line_length = 120
 
-# PowerShell: four spaces, as in the PowerShell style guide. Files must also be
-# ASCII (see AGENTS.md), which EditorConfig cannot express.
+# PowerShell: four spaces, as in the PowerShell style guide. Files must also be ASCII (see AGENTS.md), which
+# EditorConfig cannot express.
 [*.{ps1,psm1,psd1}]
 indent_size = 4
 
-# Bash: the repository tooling and the Git hook.
-[{**.sh,.githooks/*}]
+# Bash: snippets, helpers, completions, repository scripts, the extensionless startup and logout files, and Git hooks.
+# The other keys are read by the shfmt formatter and record the existing style: Bash syntax, `case` patterns indented,
+# `&&` and `||` ending a line rather than starting the next, no space after a redirection (>file), and a function's
+# opening brace on the same line as its name.
+[{**.sh,**.bash,home/wsl/.bashrc,home/wsl/.bash_profile,home/wsl/.bash_logout,.githooks/*}]
 indent_size = 4
+shell_variant = bash
+switch_case_indent = true
+binary_next_line = false
+space_redirects = false
+function_next_line = false
 
-# JSON and YAML (the manifest, the GitHub workflow, Dependabot): two spaces.
+# JSON and YAML (the manifest, the GitHub workflows, Dependabot): two spaces.
 [*.{json,yml,yaml}]
 indent_size = 2
 
-# The Oh My Posh themes keep the upstream files' formatting (see the README's
-# credits), so they stay easy to compare with the originals.
+# The Oh My Posh themes keep the upstream files' formatting (see the README's credits), so they stay easy to compare
+# with the originals; editors must not rewrite their whitespace or last line.
 [home/.config/oh-my-posh/themes/*.omp.json]
 trim_trailing_whitespace = unset
 insert_final_newline = unset
+max_line_length = unset
 
-# Markdown: two trailing spaces are a hard line break. Prose wraps at 80 columns.
+# Markdown: two trailing spaces are a hard line break, and nested list content aligns with its list marker instead of a
+# fixed width. Prose wraps at 120 columns.
 [*.md]
 trim_trailing_whitespace = false
 indent_size = unset
+
+# Git's config syntax is conventionally indented with tabs.
+[home/wsl/.config/git/config]
+indent_style = tab
+
+# Vim script: two spaces, as in home/wsl/.vimrc.
+[{home/wsl/.vimrc,**.vim}]
+indent_size = 2
