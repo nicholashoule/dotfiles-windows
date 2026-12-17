@@ -1167,10 +1167,12 @@ check_wsl_home() {
     pass "home/wsl's bash files parse with LF endings, and its login shell loads silently"
 
     # Snippets between 00-windows-path.sh and zz-windows-path.sh see no Windows folder; afterward those come last, once,
-    # in order, even in a nested shell.
+    # in order, even in a nested shell. GOBIN is a folder already on PATH, so an installed Go adds none.
     cat >"$home/.bashrc.d/local.sh" <<'BASH'
 seen=$PATH
 BASH
+    mkdir -p "$home/.config/go"
+    printf 'GOBIN=%s\n' "$home/.local/bin" >"$home/.config/go/env"
     output=$(env -i HOME="$home" PATH="/usr/bin:/mnt/c/One Two:/bin:/mnt/d:/mnt/data/bin" bash -s 2>&1 <<'BASH'
 . "$HOME/.bashrc"
 . "$HOME/.bashrc"
