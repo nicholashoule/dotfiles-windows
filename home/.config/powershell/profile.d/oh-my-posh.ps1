@@ -27,24 +27,34 @@ if ((Get-Module PSReadLine) -and (Get-Command oh-my-posh -ErrorAction Ignore)) {
     if ($ohMyPoshTheme -notmatch '[\\/]') {
         $ohMyPoshTheme = Join-Path $HOME ".config/oh-my-posh/themes/$ohMyPoshTheme.omp.json"
     }
-    if (Test-Path -LiteralPath $ohMyPoshTheme -PathType Leaf) {
+    $ohMyPoshInit = $null
+    $ohMyPoshOff = -not (Test-Path -LiteralPath $ohMyPoshTheme -PathType Leaf)
+    if (-not $ohMyPoshOff) {
         if (-not $env:POSH_STREAMING) { $env:POSH_STREAMING = '100' }
-        # An oh-my-posh that cannot start throws; the plain prompt stays, silently.
+        # An oh-my-posh that cannot start throws; the prompt stays as it is, silently.
         $ohMyPoshInit = try { oh-my-posh init pwsh --config $ohMyPoshTheme } catch { $null }
-        if ($LASTEXITCODE -eq 0 -and $ohMyPoshInit) {
-            # VS Code keeps the prompt it wraps in $__VSCodeState, which exists only once it has wrapped one.
-            if ($__VSCodeState -and (Get-Command prompt).ModuleName -ne 'oh-my-posh-core') {
-                $ohMyPoshWrapper = $function:prompt
+        if ($LASTEXITCODE -ne 0) { $ohMyPoshInit = $null }
+    }
+    # With a theme turned off in an open session, the last run's module goes, and nothing takes its place.
+    if ($ohMyPoshInit -or ($ohMyPoshOff -and (Get-Module oh-my-posh-core))) {
+        # VS Code keeps the prompt it wraps in $__VSCodeState, which exists only once it has wrapped one.
+        if ($__VSCodeState -and (Get-Command prompt).ModuleName -ne 'oh-my-posh-core') {
+            $ohMyPoshWrapper = $function:prompt
+        }
+        if (Get-Module oh-my-posh-core) { Remove-Module oh-my-posh-core }
+        if ($ohMyPoshInit) { $ohMyPoshInit | Out-String | Invoke-Expression }
+        if ($ohMyPoshWrapper) {
+            # Without a new prompt, the wrapper is still there when the module has gone. It must never wrap itself, which
+            # would end the session, so PowerShell's own prompt goes inside.
+            $__VSCodeState.OriginalPrompt = if ((Get-Command prompt).ModuleName -eq 'oh-my-posh-core') {
+                $function:prompt
+            } else {
+                [scriptblock]::Create([runspace]::DefaultRunspace.InitialSessionState.Commands['prompt'].Definition)
             }
-            if (Get-Module oh-my-posh-core) { Remove-Module oh-my-posh-core }
-            $ohMyPoshInit | Out-String | Invoke-Expression
-            if ($ohMyPoshWrapper) {
-                $__VSCodeState.OriginalPrompt = $function:prompt
-                $function:global:prompt = $ohMyPoshWrapper
-            }
+            $function:global:prompt = $ohMyPoshWrapper
         }
     }
-    Remove-Variable ohMyPoshTheme, ohMyPoshInit, ohMyPoshWrapper -ErrorAction Ignore
+    Remove-Variable ohMyPoshTheme, ohMyPoshInit, ohMyPoshOff, ohMyPoshWrapper -ErrorAction Ignore
 }
 
 # Update-OhMyPosh (update-omp) upgrades Oh My Posh with winget, in every session. Open a new terminal afterward to load
