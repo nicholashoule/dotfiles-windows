@@ -78,10 +78,12 @@ POWERSHELL
 readonly PSREADLINE_CHECK
 # RELOAD_CHECK dot-sources CHECK_PROFILE, as an interactive console would, and runs reload twice, printing each way it
 # misbehaves. Stand-ins play PSReadLine, loaded and in Emacs mode as on Linux and macOS, and an oh-my-posh whose prompt
-# comes from a module named as Oh My Posh's is. reload must pick up a new snippet and then its edit, print nothing,
-# leave PATH and the variables as they were, record no error, set the edit mode only the first time, and keep one Oh My
-# Posh module. The starter local.ps1 has its examples uncommented, so its PATH entry must appear once. reload must
-# refuse an argument, and warn when the profile is missing.
+# comes from a module named as Oh My Posh's is, and names the run that made it. reload must pick up a new snippet and
+# then its edit, print nothing, leave PATH and the variables as they were, record no error, set the edit mode only the
+# first time, and keep one Oh My Posh module. Once a stand-in for VS Code's shell integration wraps the prompt, as VS
+# Code does after the profile, each reload must put the new prompt inside that one wrapper. The starter local.ps1 has
+# its examples uncommented, so its PATH entry must appear once. reload must refuse an argument, and warn when the
+# profile is missing.
 RELOAD_CHECK=''
 IFS= read -r -d '' RELOAD_CHECK <<'POWERSHELL' || true
 $editMode = 'Emacs'
@@ -93,9 +95,11 @@ function Set-PSReadLineOption {
     if ($PSBoundParameters.ContainsKey('EditMode')) { $global:editMode = $EditMode; $global:editModeSets++ }
 }
 function Set-PSReadLineKeyHandler { }
+$promptRuns = 0
 function oh-my-posh {
     $global:LASTEXITCODE = 0
-    'New-Module -Name oh-my-posh-core -ScriptBlock { function prompt { "omp> " } } | Import-Module -Global'
+    $global:promptRuns++
+    "New-Module -Name oh-my-posh-core -ScriptBlock { function prompt { 'omp $global:promptRuns> ' } } | Import-Module -Global"
 }
 . $env:CHECK_PROFILE
 $snippet = Join-Path $HOME '.config/powershell/profile.d/zz-reload.ps1'
@@ -120,6 +124,14 @@ $Error | ForEach-Object { $problems.Add("reload records an error: $($_.Invocatio
 if ($editModeSets -ne 1) { $problems.Add("the edit mode was set $editModeSets times, not once") }
 if (@(Microsoft.PowerShell.Core\Get-Module oh-my-posh-core).Count -ne 1 -or (Get-Command prompt).ModuleName -ne 'oh-my-posh-core') {
     $problems.Add('reload does not keep a single Oh My Posh prompt')
+}
+$__VSCodeState = @{ OriginalPrompt = $function:prompt }
+function prompt { "vscode[$($__VSCodeState.OriginalPrompt.Invoke())]" }
+foreach ($run in 1, 2) {
+    $output = reload *>&1
+    if ($output) { $problems.Add("reload in VS Code printed: $output") }
+    $output = prompt
+    if ($output -ne "vscode[omp $promptRuns> ]") { $problems.Add("after reload in VS Code, the prompt of run $promptRuns is: $output") }
 }
 try {
     $null = reload now

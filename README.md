@@ -268,7 +268,8 @@ git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe
 
 `reload`, typed at the prompt, runs `~\.config\powershell\profile.ps1` again in the session you are in, so an edited or
 newly linked snippet takes effect without opening another terminal. It adds no PATH entry twice, keeps key bindings, and
-replaces the Oh My Posh prompt with one for the current `OHMYPOSH_THEME`.
+replaces the Oh My Posh prompt with one for the current `OHMYPOSH_THEME`. In VS Code's terminal, the new prompt goes
+inside VS Code's shell integration, which keeps marking where each command starts and ends.
 
 What an edit removes, such as a function or a PATH entry, stays until a new terminal, and so do values the profile set,
 since its defaults yield to values already set. The host's own `$PROFILE` does not run again. `local.ps1` does, so keep
