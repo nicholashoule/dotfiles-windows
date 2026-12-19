@@ -5,6 +5,17 @@
 [[ $- == *i* ]] || return 0
 
 # Helpers {{{
+# __dotfiles_cd_user_dir NAME DIRECTORY
+# Goes to the folder xdg-user-dir names for NAME, since a desktop in another language gives it that language's name, or
+# else to DIRECTORY in the home directory. xdg-user-dir names the home directory itself for a folder it does not know,
+# or that was deleted.
+__dotfiles_cd_user_dir() {
+    local folder=''
+    if command -v xdg-user-dir >/dev/null; then folder=$(xdg-user-dir "$1" 2>/dev/null); fi
+    [[ -n $folder && ${folder%/} != "${HOME%/}" ]] || folder=$HOME/$2
+    cd -- "$folder" || return
+}
+
 # __dotfiles_require COMMAND...
 # Succeeds when every COMMAND is installed; otherwise names the first missing one on behalf of the calling function and
 # returns 127.
@@ -27,12 +38,27 @@ __dotfiles_usage() {
 # }}}
 
 # Shell {{{
+# cddl
+# Goes to Downloads (see __dotfiles_cd_user_dir).
+function cddl {
+    [[ $# -eq 0 ]] || { __dotfiles_usage 'cddl'; return; }
+    __dotfiles_cd_user_dir DOWNLOAD Downloads
+}
+
 # cdl [DIRECTORY]
 # Changes to DIRECTORY, or to the home directory, as cd does, and lists it. When cd fails, lists nothing and returns its
-# status.
-cdl() {
+# status. Written with the word function, as cddl, cdt, and reload are, so an alias of that name in an open shell does
+# not stop this file from being read again.
+function cdl {
     [[ $# -le 1 ]] || { __dotfiles_usage 'cdl [DIRECTORY]'; return; }
     cd -- "$@" && command ls --color=auto
+}
+
+# cdt
+# Goes to the Desktop (see __dotfiles_cd_user_dir).
+function cdt {
+    [[ $# -eq 0 ]] || { __dotfiles_usage 'cdt'; return; }
+    __dotfiles_cd_user_dir DESKTOP Desktop
 }
 
 # hgrep PATTERN
@@ -94,16 +120,18 @@ paths() {
 
 # reload
 # Replaces this shell with a new bash of the same kind, login or not, so edited or newly linked dotfiles take effect
-# without opening another terminal. Bash saves the history before exec, as it does at exit; .bash_logout does not run,
-# since the session goes on. Exported variables carry over, so one the dotfiles no longer set stays until a new
+# without opening another terminal. Bash saves the history before exec, as it does at exit, but draws no prompt, so this
+# command line is saved to the history archive here; .bash_logout does not run, since the session goes on. Exported
+# variables carry over, so one the dotfiles no longer set, or whose default they change, keeps its value until a new
 # terminal. A shell with running or stopped jobs is left alone: replacing it would orphan them. A finished job does not
 # count, though Bash lists it until it reports it.
-reload() {
+function reload {
     [[ $# -eq 0 ]] || { __dotfiles_usage 'reload'; return; }
     if [[ -n $(jobs -rp)$(jobs -sp) ]]; then
         printf 'reload: this shell has jobs; finish them first (jobs lists them)\n' >&2
         return 1
     fi
+    if declare -F __dotfiles_history_save >/dev/null; then __dotfiles_history_save; fi
     if shopt -q login_shell; then
         exec "$BASH" -l
     else

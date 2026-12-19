@@ -165,7 +165,7 @@ function Invoke-Main {
         # every byte that runs.
         $installer = Join-Path $work 'dotnet-install.ps1'
         try {
-            Invoke-WebRequest -Uri $InstallUrl -OutFile $installer
+            Invoke-WebRequest -Uri $InstallUrl -OutFile $installer -MaximumRetryCount 3 -RetryIntervalSec 2
         } catch {
             Stop-Helper "could not download ${InstallUrl}: $($_.Exception.Message)"
         }
@@ -213,7 +213,7 @@ function Invoke-Main {
         if ($versions -and (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
             $channel = if ($versions[0] -match '^([0-9]+\.[0-9]+)\.') { $Matches[1] }
             try {
-                $metadata = Invoke-RestMethod -Uri "$MetadataUrl/$channel/releases.json"
+                $metadata = Invoke-RestMethod -Uri "$MetadataUrl/$channel/releases.json" -MaximumRetryCount 3 -RetryIntervalSec 2
             } catch {
                 if (-not $verbose) { [Console]::Out.WriteLine('failed') }
                 Stop-Helper "$result, but could not read Microsoft's release list to check the download: $($_.Exception.Message)"

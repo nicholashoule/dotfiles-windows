@@ -181,8 +181,9 @@ only reports:
 | [enable-wsl.ps1](home/.local/share/helpers/pwsh/enable-wsl.ps1) | Turns on WSL, after the Windows prompt, and installs Ubuntu, another `-Distribution NAME`, or none with `-NoDistribution`; run `wsl` afterward to create its user |
 
 `install-dotnet.ps1` takes the same shorthands as on Linux and macOS (`LTS`, `STS`, `10.0`, `10.0.1xx`, or `10.0.100`)
-and passes other options through, such as `-Runtime aspnetcore`. A package whose installer cannot upgrade it, such as
-MSYS2, which updates itself (`pacman -Syu`), counts as done.
+and passes other options through, such as `-Runtime aspnetcore`. When a server answers a download with an error, the
+installers ask up to three more times, two seconds apart, and then stop. A package whose installer cannot upgrade it,
+such as MSYS2, which updates itself (`pacman -Syu`), counts as done.
 
 No setup step runs the two `enable-` helpers: Developer Mode must be on before homeskillet can link anything, and
 turning on WSL can need a restart, after which you run `enable-wsl.ps1` again. Neither installer changes your saved
@@ -238,7 +239,7 @@ this order:
 | `00-completion.ps1` | `Register-LazyCompletion`, for the other snippets and `local.ps1`: completes a tool with the script it writes itself, loaded on the first Tab |
 | `00-psreadline.ps1` | In interactive consoles: Windows key bindings, history saved as each command runs, predictions from history and plugins as a list (inline in windows smaller than 50 columns by 5 rows), a menu of every completion on Tab, and syntax colors. It runs first because setting the edit mode resets key bindings that later files add. |
 | `aliases.ps1` | `ls [-a] [PATH]`, `la`, `ll`, and `env` as on Unix (`-a`, `-la`, or `-al` includes hidden items; `-l` is accepted), and `gs` and `gitcm` for `git status` and `git commit` |
-| `functions.ps1` | `hist PATTERN` searches this session's history by regular expression, `edit-last` opens the last command in VS Code, `reload` runs the profile again in this session (see [Reload](#reload)), `Update-WingetPackage ID` upgrades one winget package by its exact ID, `pwsh-version` (`Get-PowerShellVersion`) prints the PowerShell version that is running and its folder, and `update-pwsh [minor\|major]` (`Update-PowerShell`) upgrades the PowerShell 7 that is running: `minor`, the default, within its release line, such as 7.6, saying when a newer line is out, and `major` to the newest |
+| `functions.ps1` | `hist PATTERN` searches this session's history by regular expression, `edit-last` opens the last command in VS Code, `cdl [PATH]` changes to a directory, or to the home directory, and lists it, `cddl` goes to Downloads, wherever Windows has it, `reload` runs the profile again in this session (see [Reload](#reload)), `Update-WingetPackage ID` upgrades one winget package by its exact ID, `pwsh-version` (`Get-PowerShellVersion`) prints the PowerShell version that is running and its folder, and `update-pwsh [minor\|major]` (`Update-PowerShell`) upgrades the PowerShell 7 that is running: `minor`, the default, within its release line, such as 7.6, saying when a newer line is out, and `major` to the newest |
 | `docker.ps1`, `kubectl.ps1` | Their completion, loaded on the first Tab |
 | `dotnet.ps1` | `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `DOTNET_NOLOGO=1` unless set; a `~\.dotnet` (or `DOTNET_INSTALL_DIR`) SDK from `install-dotnet.ps1` first on PATH, with `DOTNET_ROOT`, and its global tools appended; in interactive sessions, `dotnet` completion on Tab |
 | `git.ps1` | Completion for commands, aliases, long options, branches, and tags, which Git for Windows has only in its own bash |
@@ -320,8 +321,8 @@ which the first link reports as conflicts and leaves alone; `homeskillet wsl lin
 homeskillet's `backups/` first. Then open a new WSL shell.
 
 In an open WSL shell, `reload` applies later changes: it replaces the shell with a new one, and refuses while the shell
-has jobs. `cdl DIRECTORY` changes to a directory and lists it, and `cddl` goes to Downloads in the Linux home, when
-there is one.
+has jobs. In VS Code's terminal, its shell integration is then off until you open a new one. `cdl DIRECTORY` changes to
+a directory and lists it, and `cddl` and `cdt` go to Downloads and Desktop in the Linux home, when they are there.
 
 What `home/wsl/` holds is taken from `dotfiles-linux`, byte for byte, where it works in WSL; the checks compare each
 copy when that repository is cloned beside this one:

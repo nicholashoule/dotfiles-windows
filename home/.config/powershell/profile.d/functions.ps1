@@ -20,6 +20,30 @@ function edit-last {
     code $file
 }
 
+# cdl [PATH] changes to PATH, or to the home directory, as cd does, and lists it. When it cannot change there, it lists
+# nothing.
+function cdl {
+    [CmdletBinding()]
+    param([string]$Path)
+    Set-Location @PSBoundParameters
+    if ($?) { Get-ChildItem }
+}
+
+# Get-DownloadsFolder prints the Downloads folder Windows has on record, which the folder's properties and Settings can
+# move, or nothing without one.
+function Get-DownloadsFolder {
+    if (-not $IsWindows) { return }
+    $folder = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads')
+    if ($folder) { $folder.Self.Path }
+}
+
+# cddl goes to Downloads: the folder Windows has on record, or else Downloads in the home directory.
+function cddl {
+    $folder = Get-DownloadsFolder
+    if (-not $folder) { $folder = Join-Path $HOME 'Downloads' }
+    Set-Location -LiteralPath $folder
+}
+
 # reload runs the profile again in this session, so edited or newly linked snippets take effect without opening another
 # terminal; run it at the prompt. PowerShell cannot replace itself as exec does, and a script dot-sourced inside a
 # function defines its commands in that function's scope, which ends with it. So reload comes from a module: its body

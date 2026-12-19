@@ -28,7 +28,7 @@ readonly REPO
 readonly STUB=Documents/PowerShell/profile.ps1
 # The commands the README documents for the profile.
 readonly -a PROFILE_COMMANDS=(
-    ls la ll env hist edit-last reload gs gitcm Update-WingetPackage
+    ls la ll env hist edit-last cdl cddl reload gs gitcm Update-WingetPackage
     Get-PowerShellVersion pwsh-version Update-PowerShell update-pwsh Update-OhMyPosh update-omp Update-Uv
     Set-GitHubToken set-gh-token New-GpgSigningKey new-gpg-key gpg-key-1y gpg-key-5y gpg-key-10y
     Get-GpgPublicKey gpg-pub Copy-GpgPublicKey gpg-pub-copy
@@ -157,10 +157,33 @@ if ($errors) {
 }
 POWERSHELL
 readonly PARSE_CHECK
+# WEB_REQUEST_CHECK prints each web request in the helpers in CHECK_DIR that is not tried again, since a short problem on
+# a server would end a setup step, and how many requests it found.
+WEB_REQUEST_CHECK=''
+IFS= read -r -d '' WEB_REQUEST_CHECK <<'POWERSHELL' || true
+$found = 0
+foreach ($file in Get-ChildItem -LiteralPath $env:CHECK_DIR -Filter *.ps1) {
+    $tree = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+    $requests = $tree.FindAll({
+            $args[0] -is [System.Management.Automation.Language.CommandAst] -and
+            $args[0].GetCommandName() -in 'Invoke-WebRequest', 'iwr', 'Invoke-RestMethod', 'irm'
+        }, $true)
+    foreach ($request in $requests) {
+        $found++
+        if ($request.Extent.Text -notmatch '\s-MaximumRetryCount 3\b' -or $request.Extent.Text -notmatch '\s-RetryIntervalSec \d') {
+            "$($file.Name):$($request.Extent.StartLineNumber) lacks -MaximumRetryCount 3 or -RetryIntervalSec"
+        }
+    }
+}
+"$found requests"
+POWERSHELL
+readonly WEB_REQUEST_CHECK
 # COMMANDS_CHECK dot-sources CHECK_PROFILE and runs its commands against stand-ins, printing each that misbehaves:
 # Update-OhMyPosh must run an exact winget upgrade of its package, and Update-PowerShell must compare the running
 # version with those winget lists, for an MSI, a package, and neither, and say how to remove an MSI's copy older than
-# the package. Off Windows, where .NET does not save user environment variables, Set-GitHubToken must ignore an empty
+# the package. cdl must list the directory it changes to, the home directory without one, and nothing when it cannot
+# change there, and cddl go to the folder Windows has on record, or else to Downloads in the home directory. Off
+# Windows, where .NET does not save user environment variables, Set-GitHubToken must ignore an empty
 # answer, save a trimmed one in the session, and remove it; on Windows it would change the real user environment, so it
 # is not run there.
 COMMANDS_CHECK=''
@@ -216,6 +239,23 @@ $problems = @(
         if ($output -notlike $case.Like) { "Update-Uv, for $($case.Source), ran: $output" }
     }
     Remove-Item Function:Get-Command
+    $null = foreach ($name in 'list/sub', 'moved', 'Downloads') { New-Item -ItemType Directory -Force (Join-Path $HOME $name) }
+    $output = "$((cdl (Join-Path $HOME 'list')).Name)"
+    if ($output -ne 'sub') { "cdl printed: $output" }
+    $output = @(cdl (Join-Path $HOME 'none') 2>&1)
+    if ($output.Count -ne 1 -or $output[0] -isnot [System.Management.Automation.ErrorRecord]) { "cdl, for no directory, printed: $output" }
+    if ((Split-Path -Leaf (Get-Location)) -ne 'list') { "cdl went to $(Get-Location), not list" }
+    $output = (cdl).Name
+    if ($output -notcontains 'list' -or (Split-Path -Leaf (Get-Location)) -ne (Split-Path -Leaf $HOME)) { "cdl alone went to $(Get-Location) and printed: $output" }
+    try { $null = cdl a b; 'cdl accepts two directories' } catch { if ($_.FullyQualifiedErrorId -notlike 'PositionalParameterNotFound,*') { "cdl a b: $_" } }
+    $output = Get-DownloadsFolder
+    if ($IsWindows -ne [bool]$output -or ($output -and -not (Test-Path -LiteralPath $output -PathType Container))) { "Get-DownloadsFolder printed: $output" }
+    foreach ($recorded in (Join-Path $HOME 'moved'), $null) {
+        function Get-DownloadsFolder { $recorded }
+        $want = if ($recorded) { 'moved' } else { 'Downloads' }
+        $output = cddl
+        if ($output -or (Split-Path -Leaf (Get-Location)) -ne $want) { "cddl went to $(Get-Location), not $want, and printed: $output" }
+    }
     if (-not $IsWindows) {
         $env:GITHUB_TOKEN = 'old'
         function Read-Host { [securestring]::new() }
@@ -732,7 +772,21 @@ check_commands() {
     install_stub "$home"
     output=$(load_profile "$home" "$empty" "$COMMANDS_CHECK") || status=$?
     [[ $status -eq 0 && -z $output ]] || fail "commands" "exit status $status: $output"
-    pass "update-omp runs an exact winget upgrade, and update-pwsh compares the running version; off Windows, Set-GitHubToken saves and removes the token"
+    pass "update-omp runs an exact winget upgrade, and update-pwsh compares the running version; cdl lists where it goes, and cddl finds Downloads; off Windows, Set-GitHubToken saves and removes the token"
+}
+
+# check_web_requests checks that every web request a PowerShell helper makes is tried again (see WEB_REQUEST_CHECK).
+check_web_requests() {
+    local output
+    if [[ -z $PWSH ]]; then
+        skip "web requests" "pwsh is not installed"
+        return
+    fi
+    output=$(CHECK_DIR=$(native_path "$REPO/home/.local/share/helpers/pwsh") \
+        "$PWSH" -NoLogo -NoProfile -NonInteractive -Command "$WEB_REQUEST_CHECK" 2>&1) || fail "web requests" "$output"
+    output=${output//$'\r'/}
+    [[ $output =~ ^[1-9][0-9]*\ requests$ ]] || fail "web requests" "$output"
+    pass "every web request in the PowerShell helpers is tried again after an error"
 }
 
 # check_toolchains loads the profile in a home holding stand-ins for what install-dotnet.ps1 and install-go.ps1 install
@@ -1791,6 +1845,7 @@ main() {
     check_toolchains
     check_reload
     check_helper_headers
+    check_web_requests
     check_helpers
     check_install_packages
     check_vscode_extensions
