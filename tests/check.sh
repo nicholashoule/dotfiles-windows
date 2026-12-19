@@ -28,7 +28,7 @@ readonly REPO
 readonly STUB=Documents/PowerShell/profile.ps1
 # The commands the README documents for the profile.
 readonly -a PROFILE_COMMANDS=(
-    ls la ll env hist edit-last reload gs gitcm Update-WingetPackage
+    ls la ll env hist edit-last cdl cddl reload gs gitcm Update-WingetPackage
     Get-PowerShellVersion pwsh-version Update-PowerShell update-pwsh Update-OhMyPosh update-omp Update-Uv
     Set-GitHubToken set-gh-token New-GpgSigningKey new-gpg-key gpg-key-1y gpg-key-5y gpg-key-10y
     Get-GpgPublicKey gpg-pub Copy-GpgPublicKey gpg-pub-copy
@@ -167,6 +167,53 @@ if ($errors) {
 }
 POWERSHELL
 readonly PARSE_CHECK
+# CD_CHECK dot-sources CHECK_PROFILE and runs cdl and cddl, printing each that misbehaves: cdl must list the directory
+# it changes to, go home without an argument, and list nothing when it cannot change. cddl must go to the folder a
+# stand-in for the registry names, or to Downloads in the home directory when that names none. Folders are compared by
+# name, since paths can be spelled in more than one way on Windows.
+CD_CHECK=''
+IFS= read -r -d '' CD_CHECK <<'POWERSHELL' || true
+. $env:CHECK_PROFILE
+$null = New-Item -ItemType Directory -Force -Path (Join-Path $HOME 'list/sub'), (Join-Path $HOME 'Downloads'), (Join-Path $HOME 'Moved')
+function Get-Place { Split-Path -Leaf (Get-Location).Path }
+$problems = @(
+    $output = "$((cdl (Join-Path $HOME 'list')).Name)"
+    if ($output -ne 'sub' -or (Get-Place) -ne 'list') { "cdl list printed '$output' in $(Get-Place)" }
+    $output = cdl (Join-Path $HOME 'none') 2>$null
+    if ($output -or (Get-Place) -ne 'list') { "cdl to a missing directory printed '$output' in $(Get-Place)" }
+    $null = cdl
+    if ((Get-Place) -ne (Split-Path -Leaf $HOME)) { "cdl alone went to $(Get-Place)" }
+    function Get-ItemProperty { [pscustomobject]@{ '{374DE290-123F-4565-9164-39C4925E467B}' = Join-Path $HOME 'Moved' } }
+    cddl
+    if ((Get-Place) -ne 'Moved') { "cddl went to $(Get-Place), not the folder on record" }
+    function Get-ItemProperty { }
+    cddl
+    if ((Get-Place) -ne 'Downloads') { "cddl went to $(Get-Place) with no folder on record" }
+)
+$problems
+if ($problems) { exit 1 }
+POWERSHELL
+readonly CD_CHECK
+# RETRY_CHECK prints each web request in the helpers in CHECK_DIR that does not pass -MaximumRetryCount, and a problem
+# when it finds no request at all, so it cannot pass by looking in the wrong place.
+RETRY_CHECK=''
+IFS= read -r -d '' RETRY_CHECK <<'POWERSHELL' || true
+$requests = Get-ChildItem -LiteralPath $env:CHECK_DIR -Filter '*.ps1' | ForEach-Object {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$null)
+    $ast.FindAll({
+            $args[0] -is [System.Management.Automation.Language.CommandAst] -and
+            $args[0].GetCommandName() -in 'Invoke-WebRequest', 'Invoke-RestMethod', 'iwr', 'irm'
+        }, $true)
+}
+$problems = @(
+    if (-not $requests) { 'found no web request' }
+    $requests | Where-Object { $_ -and $_.CommandElements.ParameterName -notcontains 'MaximumRetryCount' } |
+        ForEach-Object { "$(Split-Path -Leaf $_.Extent.File):$($_.Extent.StartLineNumber) does not retry: $($_.Extent.Text)" }
+)
+$problems
+if ($problems) { exit 1 }
+POWERSHELL
+readonly RETRY_CHECK
 # COMMANDS_CHECK dot-sources CHECK_PROFILE and runs its commands against stand-ins, printing each that misbehaves:
 # Update-OhMyPosh must run an exact winget upgrade of its package, and Update-PowerShell must compare the running
 # version with those winget lists, for an MSI, a package, and neither, and say how to remove an MSI's copy older than
@@ -800,6 +847,35 @@ check_reload() {
     output=$(load_profile "$home" "$empty" "$RELOAD_CHECK") || status=$?
     [[ $status -eq 0 && -z $output ]] || fail "reload" "exit status $status: $output"
     pass "reload runs the profile again quietly, keeping PATH, key bindings, and one prompt"
+}
+
+# check_cd_shortcuts runs cdl and cddl in the profile (see CD_CHECK), in a home holding a copy of home/, with an empty
+# PATH.
+check_cd_shortcuts() {
+    local home empty output status=0
+    if [[ -z $PWSH ]]; then
+        skip "cdl and cddl" "pwsh is not installed"
+        return
+    fi
+    home=$(new_home)
+    empty=$(new_home)
+    cp -R "$REPO/home/." "$home/"
+    install_stub "$home"
+    output=$(load_profile "$home" "$empty" "$CD_CHECK") || status=$?
+    [[ $status -eq 0 && -z $output ]] || fail "cdl and cddl" "exit status $status: $output"
+    pass "cdl lists the directory it changes to, and cddl goes to the Downloads folder on record"
+}
+
+# check_download_retries requires every web request in the helpers to try again after a failure (see RETRY_CHECK).
+check_download_retries() {
+    local output
+    if [[ -z $PWSH ]]; then
+        skip "download retries" "pwsh is not installed"
+        return
+    fi
+    output=$(CHECK_DIR=$(native_path "$HELPERS") "$PWSH" -NoLogo -NoProfile -NonInteractive -Command "$RETRY_CHECK" 2>&1) ||
+        fail "download retries" "$output"
+    pass "every download in the PowerShell helpers is retried"
 }
 
 # check_installers checks that the helpers that download or change Windows settings print their usage for -Help, and
@@ -1800,7 +1876,9 @@ main() {
     check_commands
     check_toolchains
     check_reload
+    check_cd_shortcuts
     check_helper_headers
+    check_download_retries
     check_helpers
     check_install_packages
     check_vscode_extensions

@@ -55,7 +55,8 @@ function Stop-Usage {
 function Save-ReleaseFile {
     param([string]$Name, [string]$Folder)
     try {
-        Invoke-WebRequest -Uri "$ReleaseUrl/$Name" -OutFile (Join-Path $Folder $Name) -SslProtocol Tls12, Tls13
+        Invoke-WebRequest -Uri "$ReleaseUrl/$Name" -OutFile (Join-Path $Folder $Name) -SslProtocol Tls12, Tls13 `
+            -MaximumRetryCount 3 -RetryIntervalSec 2
     } catch {
         Stop-Helper "could not download $ReleaseUrl/${Name}: $($_.Exception.Message); check your connection, then run this again"
     }
