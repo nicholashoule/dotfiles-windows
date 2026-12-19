@@ -786,6 +786,13 @@ SH
 exec "$@"
 SH
     chmod +x "$bin/dpkg-query" "$bin/apt-get" "$bin/sudo"
+    # The core tools the helper and the stand-ins need, for run_apt where this machine has dnf. type -P finds the
+    # programs, even true, which is also a builtin.
+    if command -v dnf >/dev/null; then
+        for helper in bash env grep true; do
+            ln -s "$(type -P "$helper")" "$bin/$helper"
+        done
+    fi
     packages="$home/apt-packages"
     printf '# a comment\n\nmake  # after a name\n' >"$packages"
     printf 'make\n' >"$home/dpkg"
@@ -812,12 +819,13 @@ SH
 
 # run_apt BIN HOME [ARGUMENT...] runs install-packages.sh with the stand-ins in BIN first on PATH and their state in
 # HOME, keeping its output in HELPER_OUTPUT and its exit status in HELPER_STATUS. Its input is empty, so sudo finds no
-# terminal to ask for a password at.
+# terminal to ask for a password at. The helper prefers dnf, so on a machine that has it, PATH is BIN alone.
 run_apt() {
-    local bin=$1 home=$2
+    local bin=$1 home=$2 path="$1:$PATH"
     shift 2
+    if command -v dnf >/dev/null; then path=$bin; fi
     HELPER_STATUS=0
-    HELPER_OUTPUT=$(PATH="$bin:$PATH" CHECK_DPKG="$home/dpkg" CHECK_APT_LOG="$home/apt.log" \
+    HELPER_OUTPUT=$(PATH="$path" CHECK_DPKG="$home/dpkg" CHECK_APT_LOG="$home/apt.log" \
         bash "$WSL_HELPERS/install-packages.sh" "$@" </dev/null 2>&1) ||
         HELPER_STATUS=$?
 }
