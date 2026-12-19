@@ -168,9 +168,10 @@ if ($errors) {
 POWERSHELL
 readonly PARSE_CHECK
 # CD_CHECK dot-sources CHECK_PROFILE and runs cdl and cddl, printing each that misbehaves: cdl must list the directory
-# it changes to, go home without an argument, and list nothing when it cannot change. cddl must go to the folder a
-# stand-in for the registry names, or to Downloads in the home directory when that names none. Folders are compared by
-# name, since paths can be spelled in more than one way on Windows.
+# it changes to, given as an argument or piped, go home without one, list nothing when it cannot change, and refuse a
+# second argument. cddl must go to the folder a stand-in for the registry names under the right key, or to Downloads in
+# the home directory when that names none, also in strict mode, and record no error. Folders are compared by name, since
+# paths can be spelled in more than one way on Windows.
 CD_CHECK=''
 IFS= read -r -d '' CD_CHECK <<'POWERSHELL' || true
 . $env:CHECK_PROFILE
@@ -183,18 +184,32 @@ $problems = @(
     if ($output -or (Get-Place) -ne 'list') { "cdl to a missing directory printed '$output' in $(Get-Place)" }
     $null = cdl
     if ((Get-Place) -ne (Split-Path -Leaf $HOME)) { "cdl alone went to $(Get-Place)" }
-    function Get-ItemProperty { [pscustomobject]@{ '{374DE290-123F-4565-9164-39C4925E467B}' = Join-Path $HOME 'Moved' } }
+    $output = "$((Join-Path $HOME 'list' | cdl).Name)"
+    if ($output -ne 'sub' -or (Get-Place) -ne 'list') { "a directory piped to cdl printed '$output' in $(Get-Place)" }
+    try { $null = cdl (Join-Path $HOME 'Moved') extra; 'cdl accepts a second argument' } catch { $null = $_ }
+    $Error.Clear()
+    function Get-ItemProperty {
+        param($LiteralPath)
+        if ($LiteralPath -eq 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') {
+            [pscustomobject]@{ '{374DE290-123F-4565-9164-39C4925E467B}' = Join-Path $HOME 'Moved' }
+        }
+    }
     cddl
     if ((Get-Place) -ne 'Moved') { "cddl went to $(Get-Place), not the folder on record" }
-    function Get-ItemProperty { }
+    Set-StrictMode -Version Latest
+    function Get-ItemProperty { [pscustomobject]@{ Other = 'x' } }
     cddl
     if ((Get-Place) -ne 'Downloads') { "cddl went to $(Get-Place) with no folder on record" }
+    Remove-Item Function:Get-ItemProperty
+    if (-not $IsWindows) { cddl }
+    Set-StrictMode -Off
+    $Error | ForEach-Object { "cddl records an error: $_" }
 )
 $problems
 if ($problems) { exit 1 }
 POWERSHELL
 readonly CD_CHECK
-# RETRY_CHECK prints each web request in the helpers in CHECK_DIR that does not pass -MaximumRetryCount, and a problem
+# RETRY_CHECK prints each web request in the helpers in CHECK_DIR that does not pass -MaximumRetryCount 3, and a problem
 # when it finds no request at all, so it cannot pass by looking in the wrong place.
 RETRY_CHECK=''
 IFS= read -r -d '' RETRY_CHECK <<'POWERSHELL' || true
@@ -207,7 +222,7 @@ $requests = Get-ChildItem -LiteralPath $env:CHECK_DIR -Filter '*.ps1' | ForEach-
 }
 $problems = @(
     if (-not $requests) { 'found no web request' }
-    $requests | Where-Object { $_ -and $_.CommandElements.ParameterName -notcontains 'MaximumRetryCount' } |
+    $requests | Where-Object { $_ -and $_.Extent.Text -notmatch ' -MaximumRetryCount 3\b' } |
         ForEach-Object { "$(Split-Path -Leaf $_.Extent.File):$($_.Extent.StartLineNumber) does not retry: $($_.Extent.Text)" }
 )
 $problems
@@ -866,7 +881,8 @@ check_cd_shortcuts() {
     pass "cdl lists the directory it changes to, and cddl goes to the Downloads folder on record"
 }
 
-# check_download_retries requires every web request in the helpers to try again after a failure (see RETRY_CHECK).
+# check_download_retries requires every web request in the helpers to try again when the server answers with an error (see
+# RETRY_CHECK). PowerShell does not retry a connection that is refused or cut off.
 check_download_retries() {
     local output
     if [[ -z $PWSH ]]; then
@@ -875,7 +891,7 @@ check_download_retries() {
     fi
     output=$(CHECK_DIR=$(native_path "$HELPERS") "$PWSH" -NoLogo -NoProfile -NonInteractive -Command "$RETRY_CHECK" 2>&1) ||
         fail "download retries" "$output"
-    pass "every download in the PowerShell helpers is retried"
+    pass "every web request in the PowerShell helpers is tried again after a server error"
 }
 
 # check_installers checks that the helpers that download or change Windows settings print their usage for -Help, and
