@@ -238,7 +238,7 @@ this order:
 | `00-completion.ps1` | `Register-LazyCompletion`, for the other snippets and `local.ps1`: completes a tool with the script it writes itself, loaded on the first Tab |
 | `00-psreadline.ps1` | In interactive consoles: Windows key bindings, history saved as each command runs, predictions from history and plugins as a list (inline in windows smaller than 50 columns by 5 rows), a menu of every completion on Tab, and syntax colors. It runs first because setting the edit mode resets key bindings that later files add. |
 | `aliases.ps1` | `ls [-a] [PATH]`, `la`, `ll`, and `env` as on Unix (`-a`, `-la`, or `-al` includes hidden items; `-l` is accepted), and `gs` and `gitcm` for `git status` and `git commit` |
-| `functions.ps1` | `hist PATTERN` searches this session's history by regular expression, `edit-last` opens the last command in VS Code, `Update-WingetPackage ID` upgrades one winget package by its exact ID, `pwsh-version` (`Get-PowerShellVersion`) prints the PowerShell version that is running and its folder, and `update-pwsh [minor\|major]` (`Update-PowerShell`) upgrades the PowerShell 7 that is running: `minor`, the default, within its release line, such as 7.6, saying when a newer line is out, and `major` to the newest |
+| `functions.ps1` | `hist PATTERN` searches this session's history by regular expression, `edit-last` opens the last command in VS Code, `reload` runs the profile again in this session (see [Reload](#reload)), `Update-WingetPackage ID` upgrades one winget package by its exact ID, `pwsh-version` (`Get-PowerShellVersion`) prints the PowerShell version that is running and its folder, and `update-pwsh [minor\|major]` (`Update-PowerShell`) upgrades the PowerShell 7 that is running: `minor`, the default, within its release line, such as 7.6, saying when a newer line is out, and `major` to the newest |
 | `docker.ps1`, `kubectl.ps1` | Their completion, loaded on the first Tab |
 | `dotnet.ps1` | `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `DOTNET_NOLOGO=1` unless set; a `~\.dotnet` (or `DOTNET_INSTALL_DIR`) SDK from `install-dotnet.ps1` first on PATH, with `DOTNET_ROOT`, and its global tools appended; in interactive sessions, `dotnet` completion on Tab |
 | `git.ps1` | Completion for commands, aliases, long options, branches, and tags, which Git for Windows has only in its own bash |
@@ -263,6 +263,16 @@ both once, the first from an elevated shell:
 Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent
 git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe
 ```
+
+### Reload
+
+`reload`, typed at the prompt, runs `~\.config\powershell\profile.ps1` again in the session you are in, so an edited or
+newly linked snippet takes effect without opening another terminal. It adds no PATH entry twice, keeps key bindings, and
+replaces the Oh My Posh prompt with one for the current `OHMYPOSH_THEME`.
+
+What an edit removes, such as a function or a PATH entry, stays until a new terminal, and so do values the profile set,
+since its defaults yield to values already set. The host's own `$PROFILE` does not run again. `local.ps1` does, so keep
+what it adds safe to run twice, as its PATH example is.
 
 ### GitHub Token
 
@@ -307,6 +317,10 @@ the copy, since WSL shows files on a Windows drive as writable by everyone; edit
 `homeskillet wsl link .` again to bring changes across. Ubuntu comes with its own `~/.bashrc` and `~/.bash_logout`,
 which the first link reports as conflicts and leaves alone; `homeskillet wsl link . --force` moves them into
 homeskillet's `backups/` first. Then open a new WSL shell.
+
+In an open WSL shell, `reload` applies later changes: it replaces the shell with a new one, and refuses while the shell
+has jobs. `cdl DIRECTORY` changes to a directory and lists it, and `cddl` goes to Downloads in the Linux home, when
+there is one.
 
 What `home/wsl/` holds is taken from `dotfiles-linux`, byte for byte, where it works in WSL; the checks compare each
 copy when that repository is cloned beside this one:
@@ -401,8 +415,8 @@ installing through `sudo` is not yet verified. The checks run linking and setup 
   exists.
 - **Something runs twice:** `$PROFILE` still holds an old copy of the profile; see [The Host
   Profile](#the-host-profile).
-- **A change to the profile does not show:** run `. $PROFILE.CurrentUserAllHosts` at the prompt, or open a new terminal.
-  A function cannot reload it, because dot-sourcing inside a function keeps the definitions in that function's scope.
+- **A change to the profile does not show:** run `reload` at the prompt. A change that removes something needs a new
+  terminal (see [Reload](#reload)).
 - **A new session starts slowly:** time the profile at the prompt with `Measure-Command { . $PROFILE.CurrentUserAllHosts
   }`, then move snippets out of `profile.d` one at a time to find the slow one. The prompt runs `oh-my-posh init` once
   per interactive session.

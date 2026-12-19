@@ -20,6 +20,27 @@ function edit-last {
     code $file
 }
 
+# reload runs the profile again in this session, so edited or newly linked snippets take effect without opening another
+# terminal; run it at the prompt. PowerShell cannot replace itself as exec does, and a script dot-sourced inside a
+# function defines its commands in that function's scope, which ends with it. So reload comes from a module: its body
+# runs in the module's scope, and the script block it dot-sources, written outside the module, runs in the scope reload
+# was called from, the prompt's, as the profile does at startup. Running the profile again is safe: its defaults yield
+# to values already set, it adds each PATH entry once, 00-psreadline.ps1 keeps key bindings, and oh-my-posh.ps1 replaces
+# the prompt rather than adding another. What an edit removes, such as a function or a PATH entry, stays until a new
+# terminal, and the host's own $PROFILE does not run again.
+$null = New-Module -Name dotfiles-reload -ArgumentList { . "$HOME/.config/powershell/profile.ps1" } -ScriptBlock {
+    $script:ProfileBlock = $args[0]
+    function reload {
+        [CmdletBinding()]
+        param()
+        if (-not (Test-Path -LiteralPath "$HOME/.config/powershell/profile.ps1" -PathType Leaf)) {
+            Write-Warning "reload: there is no profile at $HOME/.config/powershell/profile.ps1."
+            return
+        }
+        . $script:ProfileBlock
+    }
+}
+
 # Update-WingetPackage ID upgrades one winget package, matched by its exact ID from the winget source, as packages.psd1
 # lists them. The update-* commands use it.
 function Update-WingetPackage {

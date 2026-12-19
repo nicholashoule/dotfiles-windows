@@ -8,7 +8,8 @@
 # user environment variables. Without Oh My Posh, or with a theme that does not exist, such as none, PowerShell's own
 # prompt stays, for another prompt to replace. The prompt loads only in interactive sessions, where the console has
 # loaded PSReadLine, so `pwsh -Command` skips its cost. The generated prompt runs only if `oh-my-posh init` produced it
-# successfully.
+# successfully. When reload runs this again, the module the last run imported is removed first: its own cleanup puts the
+# earlier prompt back, so the new one replaces it instead of piling a second module on top.
 # POSH_STREAMING, 100 unless set, is how many milliseconds the prompt waits for slow parts, such as Git, before it
 # appears and they fill in. One background process then serves the session's prompts, instead of a new one for each,
 # which is most of a prompt's cost on Windows. Set 0 to turn it off. Oh My Posh keeps the prompt it generated, so run
@@ -28,6 +29,7 @@ if ((Get-Module PSReadLine) -and (Get-Command oh-my-posh -ErrorAction Ignore)) {
         # An oh-my-posh that cannot start throws; the plain prompt stays, silently.
         $ohMyPoshInit = try { oh-my-posh init pwsh --config $ohMyPoshTheme } catch { $null }
         if ($LASTEXITCODE -eq 0 -and $ohMyPoshInit) {
+            if (Get-Module oh-my-posh-core) { Remove-Module oh-my-posh-core }
             $ohMyPoshInit | Out-String | Invoke-Expression
         }
     }

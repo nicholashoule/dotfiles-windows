@@ -28,7 +28,7 @@ readonly REPO
 readonly STUB=Documents/PowerShell/profile.ps1
 # The commands the README documents for the profile.
 readonly -a PROFILE_COMMANDS=(
-    ls la ll env hist edit-last gs gitcm Update-WingetPackage
+    ls la ll env hist edit-last reload gs gitcm Update-WingetPackage
     Get-PowerShellVersion pwsh-version Update-PowerShell update-pwsh Update-OhMyPosh update-omp Update-Uv
     Set-GitHubToken set-gh-token New-GpgSigningKey new-gpg-key gpg-key-1y gpg-key-5y gpg-key-10y
     Get-GpgPublicKey gpg-pub Copy-GpgPublicKey gpg-pub-copy
@@ -63,6 +63,7 @@ readonly PROFILE_CHECK
 PSREADLINE_CHECK=''
 IFS= read -r -d '' PSREADLINE_CHECK <<'POWERSHELL' || true
 function Get-Module { $true }
+function Get-PSReadLineOption { [pscustomobject]@{ EditMode = 'Emacs' } }
 function Set-PSReadLineKeyHandler { }
 function Set-PSReadLineOption {
     param($HistorySaveStyle, [Parameter(ValueFromRemainingArguments)]$Other)
@@ -75,6 +76,75 @@ if ($historySaveStyle -ne 'SaveIncrementally') {
 }
 POWERSHELL
 readonly PSREADLINE_CHECK
+# RELOAD_CHECK dot-sources CHECK_PROFILE, as an interactive console would, and runs reload twice, printing each way it
+# misbehaves. Stand-ins play PSReadLine, loaded and in Emacs mode as on Linux and macOS, and an oh-my-posh whose prompt
+# comes from a module named as Oh My Posh's is. reload must pick up a new snippet and then its edit, print nothing,
+# leave PATH and the variables as they were, record no error, set the edit mode only the first time, and keep one Oh My
+# Posh module. The starter local.ps1 has its examples uncommented, so its PATH entry must appear once. reload must
+# refuse an argument, and warn when the profile is missing.
+RELOAD_CHECK=''
+IFS= read -r -d '' RELOAD_CHECK <<'POWERSHELL' || true
+$editMode = 'Emacs'
+$editModeSets = 0
+function Get-Module { if ($args[0] -eq 'PSReadLine') { 'PSReadLine' } else { Microsoft.PowerShell.Core\Get-Module @args } }
+function Get-PSReadLineOption { [pscustomobject]@{ EditMode = $global:editMode } }
+function Set-PSReadLineOption {
+    param($EditMode, $HistorySaveStyle, $PredictionSource, $PredictionViewStyle, $Colors)
+    if ($PSBoundParameters.ContainsKey('EditMode')) { $global:editMode = $EditMode; $global:editModeSets++ }
+}
+function Set-PSReadLineKeyHandler { }
+function oh-my-posh {
+    $global:LASTEXITCODE = 0
+    'New-Module -Name oh-my-posh-core -ScriptBlock { function prompt { "omp> " } } | Import-Module -Global'
+}
+. $env:CHECK_PROFILE
+$snippet = Join-Path $HOME '.config/powershell/profile.d/zz-reload.ps1'
+$profileFile = Join-Path $HOME '.config/powershell/profile.ps1'
+$path = $env:PATH
+$output = $null
+$problems = [System.Collections.Generic.List[string]]::new()
+$before = @((Get-Variable).Name) + 'before', 'version', 'foreach', 'LASTEXITCODE', 'Matches'
+$Error.Clear()
+foreach ($version in 'new', 'edited') {
+    Set-Content -LiteralPath $snippet -Value "function Get-ReloadProbe { '$version' }"
+    $output = reload *>&1
+    if ($output) { $problems.Add("reload printed: $output") }
+    if ("$(Get-ReloadProbe)" -ne $version) { $problems.Add("after reload, the $version snippet is not in effect") }
+}
+if ($env:PATH -ne $path) { $problems.Add("reload changed PATH from $path to $env:PATH") }
+$output = @($env:PATH -split ';' | Where-Object { $_ -eq "$HOME\opt\tool\bin" }).Count
+if ($output -ne 1) { $problems.Add("local.ps1's PATH example is on PATH $output times") }
+(Get-Variable).Name | Where-Object { $_ -notin $before } |
+    ForEach-Object { $problems.Add("reload leaves the variable `$$_ behind") }
+$Error | ForEach-Object { $problems.Add("reload records an error: $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')") }
+if ($editModeSets -ne 1) { $problems.Add("the edit mode was set $editModeSets times, not once") }
+if (@(Microsoft.PowerShell.Core\Get-Module oh-my-posh-core).Count -ne 1 -or (Get-Command prompt).ModuleName -ne 'oh-my-posh-core') {
+    $problems.Add('reload does not keep a single Oh My Posh prompt')
+}
+try {
+    $null = reload now
+    $problems.Add('reload accepts an argument')
+} catch {
+    if ($_.FullyQualifiedErrorId -notlike 'PositionalParameterNotFound,*') { $problems.Add("reload now: $_") }
+}
+Move-Item -LiteralPath $profileFile -Destination "$profileFile.moved"
+$output = reload 3>&1
+if ("$output" -notlike 'reload: there is no profile at *') { $problems.Add("without a profile, reload printed: $output") }
+$problems
+if ($problems) { exit 1 }
+POWERSHELL
+readonly RELOAD_CHECK
+# PARSE_CHECK prints the first syntax error in CHECK_FILE, if any.
+PARSE_CHECK=''
+IFS= read -r -d '' PARSE_CHECK <<'POWERSHELL' || true
+$errors = $null
+$null = [System.Management.Automation.Language.Parser]::ParseFile($env:CHECK_FILE, [ref]$null, [ref]$errors)
+if ($errors) {
+    "line $($errors[0].Extent.StartLineNumber): $($errors[0].Message)"
+    exit 1
+}
+POWERSHELL
+readonly PARSE_CHECK
 # COMMANDS_CHECK dot-sources CHECK_PROFILE and runs its commands against stand-ins, printing each that misbehaves:
 # Update-OhMyPosh must run an exact winget upgrade of its package, and Update-PowerShell must compare the running
 # version with those winget lists, for an MSI, a package, and neither, and say how to remove an MSI's copy older than
@@ -680,6 +750,34 @@ check_toolchains() {
     [[ $status -eq 0 && -z $output ]] || fail "toolchains, Go settings" "exit status $status: $output"
     pass "golang.ps1 reads Go's settings without starting go, and turns telemetry off only while it is on"
     pass "dotnet.ps1 and golang.ps1 put the installers' toolchains first on PATH, quietly"
+}
+
+# check_reload uncomments the starter local.ps1's examples, which must all parse, and runs reload in the profile (see
+# RELOAD_CHECK) with those that need no other tool, in a home holding a copy of home/, with an empty PATH.
+check_reload() {
+    local home empty output status=0 file
+    if [[ -z $PWSH ]]; then
+        skip "reload" "pwsh is not installed"
+        return
+    fi
+    home=$(new_home)
+    empty=$(new_home)
+    cp -R "$REPO/home/." "$home/"
+    install_stub "$home"
+    run_helper "$home" init-local.ps1
+    [[ $HELPER_STATUS -eq 0 ]] || fail "reload, init-local.ps1" "exit status $HELPER_STATUS: $HELPER_OUTPUT"
+    file=$home/.config/powershell/profile.d/local.ps1
+    sed -E 's/^# (([$]env:|if |function |[A-Z][a-z]+-[A-Z]).*)$/\1/' "$file" >"$home/examples.ps1"
+    [[ $(grep -c '^[^#]' "$home/examples.ps1") -ge 6 ]] || fail "local.ps1 examples" "too few to uncomment: $(<"$home/examples.ps1")"
+    output=$(CHECK_FILE=$(native_path "$home/examples.ps1") "$PWSH" -NoLogo -NoProfile -NonInteractive -Command "$PARSE_CHECK" 2>&1) ||
+        fail "local.ps1 examples" "$output"
+    pass "every example in the starter local.ps1 parses once uncommented"
+    output=$(sed -E '/starship/!s/^# (([$]env:|if |function ).*)$/\1/' "$file")
+    printf '%s\n' "$output" >"$file"
+    grep -q '^if (([$]env:PATH' "$file" || fail "reload, local.ps1" "no PATH example to uncomment"
+    output=$(load_profile "$home" "$empty" "$RELOAD_CHECK") || status=$?
+    [[ $status -eq 0 && -z $output ]] || fail "reload" "exit status $status: $output"
+    pass "reload runs the profile again quietly, keeping PATH, key bindings, and one prompt"
 }
 
 # check_installers checks that the helpers that download or change Windows settings print their usage for -Help, and
@@ -1679,6 +1777,7 @@ main() {
     check_completion
     check_commands
     check_toolchains
+    check_reload
     check_helper_headers
     check_helpers
     check_install_packages
