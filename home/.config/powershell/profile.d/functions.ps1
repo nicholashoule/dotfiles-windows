@@ -20,30 +20,6 @@ function edit-last {
     code $file
 }
 
-# cdl [PATH] changes to PATH, or to the home directory, and lists it, as in Bash and zsh. When it cannot change there,
-# it lists nothing.
-function cdl {
-    [CmdletBinding()]
-    param([Parameter(ValueFromPipeline)][string]$Path = $HOME)
-    process {
-        Set-Location -Path $Path
-        if ($?) { Get-ChildItem }
-    }
-}
-
-# cddl goes to Downloads: the folder Windows has on record under the ID of the Downloads folder, since Settings can move
-# it, or else Downloads in the home directory.
-# https://learn.microsoft.com/windows/win32/shell/knownfolderid
-function cddl {
-    [CmdletBinding()]
-    param()
-    $folders = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
-    $downloads = Get-ItemProperty -LiteralPath $folders -ErrorAction Ignore |
-        Select-Object -ExpandProperty '{374DE290-123F-4565-9164-39C4925E467B}' -ErrorAction Ignore
-    if (-not $downloads) { $downloads = Join-Path $HOME 'Downloads' }
-    Set-Location -LiteralPath $downloads
-}
-
 # reload runs the profile again in this session, so edited or newly linked snippets take effect without opening another
 # terminal; run it at the prompt. PowerShell cannot replace itself as exec does, and a script dot-sourced inside a
 # function defines its commands in that function's scope, which ends with it. So reload comes from a module: its body
