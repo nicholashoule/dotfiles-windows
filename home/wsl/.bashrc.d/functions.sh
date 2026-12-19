@@ -27,6 +27,14 @@ __dotfiles_usage() {
 # }}}
 
 # Shell {{{
+# cdl [DIRECTORY]
+# Changes to DIRECTORY, or to the home directory, as cd does, and lists it. When cd fails, lists nothing and returns its
+# status.
+cdl() {
+    [[ $# -le 1 ]] || { __dotfiles_usage 'cdl [DIRECTORY]'; return; }
+    cd -- "$@" && command ls --color=auto
+}
+
 # hgrep PATTERN
 # Searches every saved command for PATTERN (a grep pattern), ignoring case, and prints each match with the date and time
 # it ran. It reads the history archive (see history.sh), which keeps the commands the live history has dropped, or the
@@ -82,6 +90,25 @@ paths() {
     local -a entries
     read -ra entries <<<"$PATH"
     printf '%s\n' "${entries[@]}"
+}
+
+# reload
+# Replaces this shell with a new bash of the same kind, login or not, so edited or newly linked dotfiles take effect
+# without opening another terminal. Bash saves the history before exec, as it does at exit; .bash_logout does not run,
+# since the session goes on. Exported variables carry over, so one the dotfiles no longer set stays until a new
+# terminal. A shell with running or stopped jobs is left alone: replacing it would orphan them. A finished job does not
+# count, though Bash lists it until it reports it.
+reload() {
+    [[ $# -eq 0 ]] || { __dotfiles_usage 'reload'; return; }
+    if [[ -n $(jobs -rp)$(jobs -sp) ]]; then
+        printf 'reload: this shell has jobs; finish them first (jobs lists them)\n' >&2
+        return 1
+    fi
+    if shopt -q login_shell; then
+        exec "$BASH" -l
+    else
+        exec "$BASH"
+    fi
 }
 
 # timer

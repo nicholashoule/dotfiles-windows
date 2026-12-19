@@ -54,11 +54,11 @@ function Get-Starter {
 # Another prompt instead: turn Oh My Posh off, then start yours.
 # $env:OHMYPOSH_THEME = 'none'; Invoke-Expression (&starship init powershell)
 
-# PSReadLine, in interactive sessions: replace a setting from 00-psreadline.ps1. if (Get-Module PSReadLine) {
-# Set-PSReadLineOption -PredictionViewStyle InlineView }
+# PSReadLine, in interactive sessions (replaces a setting from 00-psreadline.ps1).
+# if (Get-Module PSReadLine) { Set-PSReadLineOption -PredictionViewStyle InlineView }
 
-# A directory first on PATH.
-# $env:PATH = "$HOME\opt\tool\bin;$env:PATH"
+# A directory first on PATH, added once.
+# if (($env:PATH -split ';') -notcontains "$HOME\opt\tool\bin") { $env:PATH = "$HOME\opt\tool\bin;$env:PATH" }
 
 # Commands for this machine.
 # function proj { Set-Location "$HOME\projects" }
