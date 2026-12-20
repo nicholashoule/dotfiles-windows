@@ -162,7 +162,7 @@ function Invoke-Main {
     } else {
         $listUrl = if ($Version) { "$DownloadUrl/?mode=json&include=all" } else { "$DownloadUrl/?mode=json" }
         try {
-            $releases = Invoke-RestMethod -Uri $listUrl
+            $releases = Invoke-RestMethod -Uri $listUrl -MaximumRetryCount 3 -RetryIntervalSec 2
         } catch {
             Stop-Helper "could not download Go's release list: $($_.Exception.Message)"
         }
@@ -220,7 +220,7 @@ function Invoke-Main {
     try {
         $zip = Join-Path $work $archive.filename
         try {
-            Invoke-WebRequest -Uri "$DownloadUrl/$($archive.filename)" -OutFile $zip
+            Invoke-WebRequest -Uri "$DownloadUrl/$($archive.filename)" -OutFile $zip -MaximumRetryCount 3 -RetryIntervalSec 2
         } catch {
             Stop-Helper "could not download $DownloadUrl/$($archive.filename): $($_.Exception.Message)"
         }
