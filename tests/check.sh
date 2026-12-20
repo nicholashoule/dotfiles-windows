@@ -81,9 +81,9 @@ readonly PSREADLINE_CHECK
 # comes from a module named as Oh My Posh's is, and names the run that made it. reload must pick up a new snippet and
 # then its edit, print nothing, leave PATH and the variables as they were, record no error, set the edit mode only the
 # first time, and keep one Oh My Posh module. Once a stand-in for VS Code's shell integration wraps the prompt, as VS
-# Code does after the profile, each reload must put the new prompt inside that one wrapper. The starter local.ps1 has
-# its examples uncommented, so its PATH entry must appear once. reload must refuse an argument, and warn when the
-# profile is missing.
+# Code does after the profile, each reload must put the new prompt inside that one wrapper, keep it when oh-my-posh
+# fails, and put PowerShell's own there once the theme is none. The starter local.ps1 has its examples uncommented, so
+# its PATH entry must appear once. reload must refuse an argument, and warn when the profile is missing.
 RELOAD_CHECK=''
 IFS= read -r -d '' RELOAD_CHECK <<'POWERSHELL' || true
 $editMode = 'Emacs'
@@ -95,9 +95,10 @@ function Set-PSReadLineOption {
     if ($PSBoundParameters.ContainsKey('EditMode')) { $global:editMode = $EditMode; $global:editModeSets++ }
 }
 function Set-PSReadLineKeyHandler { }
-$promptRuns = 0
+$promptRuns = $initStatus = 0
+# Like Oh My Posh's module, this one leaves a prompt that wraps its own in place when it is removed.
 function oh-my-posh {
-    $global:LASTEXITCODE = 0
+    $global:LASTEXITCODE = $global:initStatus
     $global:promptRuns++
     "New-Module -Name oh-my-posh-core -ScriptBlock { function prompt { 'omp $global:promptRuns> ' } } | Import-Module -Global"
 }
@@ -133,6 +134,15 @@ foreach ($run in 1, 2) {
     $output = prompt
     if ($output -ne "vscode[omp $promptRuns> ]") { $problems.Add("after reload in VS Code, the prompt of run $promptRuns is: $output") }
 }
+$initStatus = 1
+reload
+if ((prompt) -ne $output) { $problems.Add("after oh-my-posh fails, the prompt is: $(prompt)") }
+$initStatus = 0
+Remove-Item -LiteralPath (Join-Path $HOME '.config/powershell/profile.d/local.ps1')
+$env:OHMYPOSH_THEME = 'none'
+reload
+$output = prompt
+if ((Microsoft.PowerShell.Core\Get-Module oh-my-posh-core) -or $output -notlike 'vscode`[PS *`]') { $problems.Add("with the theme none, the prompt in VS Code is: $output") }
 try {
     $null = reload now
     $problems.Add('reload accepts an argument')

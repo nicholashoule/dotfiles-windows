@@ -3,8 +3,8 @@
 # Line editing, history, and predictions. It runs first because setting EditMode resets every key binding, which would
 # undo bindings that later files, such as the Oh My Posh prompt, add. Even setting the mode it already has resets them,
 # so it is set only when it differs: when reload runs the profile again, the host's $PROFILE does not add its bindings
-# again. The console loads PSReadLine before profiles only in interactive sessions, so this leaves `pwsh -Command`
-# alone.
+# again. A local.ps1 that sets another mode resets them each time. The console loads PSReadLine before profiles only in
+# interactive sessions, so this leaves `pwsh -Command` alone.
 # Each command is saved to the history file as it runs: a terminal that is killed, as VS Code does when it closes or
 # relaunches one, never reaches a save at exit. Predictions come from history and any predictor plugins, as a list when
 # the window has room for one (50 columns by 5 rows) and inline otherwise. Tab shows every completion in a menu.
