@@ -1365,6 +1365,17 @@ BASH
     [[ $status -eq 0 && $output == "$expected|$expected:/mnt/c/One Two:/mnt/d" ]] ||
         fail "home/wsl, Windows' PATH" "exit status $status: $output"
     pass "WSL's snippets load without Windows' PATH, which comes back last"
+
+    # An interactive shell, which the login shell above is not, gets the keys of the fzf on Linux's PATH: a stand-in
+    # that prints them as `fzf --bash` does. Where fzf's package is installed, fzf.sh reads its files instead.
+    mkdir -p "$home/.local/bin"
+    printf '%s\n' '#!/bin/sh' "echo '__fzf_history__() { :; }; _fzf_complete() { :; }'" >"$home/.local/bin/fzf"
+    chmod +x "$home/.local/bin/fzf"
+    printf 'declare -F __fzf_history__ _fzf_complete\n' >"$home/typed"
+    output=$(env -i HOME="$home" PATH=/usr/bin:/bin TERM=dumb bash -i "$home/typed" 2>/dev/null) || status=$?
+    [[ $status -eq 0 && $output == $'__fzf_history__\n_fzf_complete' ]] ||
+        fail "home/wsl, fzf's keys" "exit status $status: $output"
+    pass "WSL's interactive shell turns on fzf's keys"
 }
 
 # check_manifests checks bootstrap.json and dotfiles.json against the rules AGENTS.md gives them (see MANIFEST_CHECK),

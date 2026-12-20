@@ -328,22 +328,27 @@ In an open WSL shell, `reload` applies later changes: it replaces the shell with
 has jobs. In VS Code's terminal, its shell integration is then off until you open a new one. `cdl DIRECTORY` changes to
 a directory and lists it, and `cddl` and `cdt` go to Downloads and Desktop in the Linux home, when they are there.
 
+Once the `wsl-packages` step has installed fzf, a new shell has its keys: Ctrl+R searches the history, Ctrl+T inserts
+files at the cursor, Alt+C changes to a directory below this one, and `**` then Tab completes from a list, as in
+`vim **`. Esc leaves a list. `dotfiles-linux` says more under
+[Search with fzf](https://github.com/nicholashoule/dotfiles-linux#search-with-fzf).
+
 What `home/wsl/` holds is taken from `dotfiles-linux`, byte for byte, where it works in WSL; the checks compare each
 copy when that repository is cloned beside this one:
 
-- **Shell:** `.bashrc`, `.bash_logout`, and snippets in `~/.bashrc.d` for aliases, functions, history, the Oh My Posh
-  prompt, Go, .NET, Python with uv, homeskillet, AWS, Google Cloud, kubectl, OpenTofu, and Terraform, each silent when
-  its tool is missing. `00-windows-path.sh` and `zz-windows-path.sh`, this repository's own, set Windows' PATH aside
-  while the others load, since searching it is slow, so `local.sh` sees Linux's commands only. `.bash_profile` is this
-  repository's own too: `dotfiles-linux`'s without its Ptyxis and GNOME Terminal settings, since Windows Terminal draws
-  WSL's text, in the Nerd Font the Windows side installs.
+- **Shell:** `.bashrc`, `.bash_logout`, and snippets in `~/.bashrc.d` for aliases, functions, history, fzf's search
+  keys, the Oh My Posh prompt, Go, .NET, Python with uv, homeskillet, AWS, Google Cloud, kubectl, OpenTofu, and
+  Terraform, each silent when its tool is missing. `00-windows-path.sh` and `zz-windows-path.sh`, this repository's own,
+  set Windows' PATH aside while the others load, since searching it is slow, so `local.sh` sees Linux's commands only.
+  `.bash_profile` is this repository's own too: `dotfiles-linux`'s without its Ptyxis and GNOME Terminal settings, since
+  Windows Terminal draws WSL's text, in the Nerd Font the Windows side installs.
 - **Tools:** Git's defaults in `~/.config/git/config`, tmux, vim, `.inputrc`, `.curlrc`, `.hushlogin`, and the same Oh
   My Posh themes as Windows. `.hushlogin` also stops Ubuntu's once-a-day welcome message, which
   `/etc/profile.d/update-motd.sh` shows and records in `~/.motd_shown`; that stamp is Ubuntu's, not this repository's,
   and can be deleted.
 - **Helpers** in `~/.local/share/helpers/sh`, as `dotfiles-linux` documents them.
 
-Left out are `dotfiles-linux`'s VS Code snippet and installer, since WSL uses Windows' VS Code through its WSL
+Left out are `dotfiles-linux`'s VS Code helpers and extension lists, since WSL uses Windows' VS Code through its WSL
 extension. No step installs a font: Windows Terminal and VS Code draw WSL's text in Windows' fonts. For Linux programs
 with windows of their own, which use Linux's, run `install-font.sh` in WSL.
 
@@ -393,9 +398,10 @@ installing through `sudo` is not yet verified. The checks run linking and setup 
   else.
 - **VS Code extensions:** edit `extensions.txt` (standard), `extensions-ai.txt`, `extensions-additional.txt`, or
   `extensions-devtools.txt` in `home/.config/vscode/`; `code --list-extensions` prints what you have.
-- **WSL packages:** add a line to `home/wsl/.config/dotfiles/packages.txt` with the package's name; `homeskillet wsl setup
-  .` installs it when missing. Settings for the distribution alone go in its `~/.bashrc.d/local.sh`, which the
-  `wsl-local` step creates.
+- **WSL packages:** add a line to `home/wsl/.config/dotfiles/packages.txt` with the package's name and, after `#`, what
+  it is for; `homeskillet wsl setup .` installs it when missing. Settings for the distribution alone go in its
+  `~/.bashrc.d/local.sh`, which the `wsl-local` step creates. There, `bind '"\C-r": reverse-search-history'` gives
+  Ctrl+R back to Bash.
 - **Toolchains:** set `DOTNET_INSTALL_DIR` or `GO_INSTALL_DIR` to install elsewhere; `dotnet.ps1` and `golang.ps1`
   follow them too. Set `GOPATH`, `GOBIN`, and other Go settings with `go env -w`, which Go saves outside this
   repository.
@@ -456,6 +462,9 @@ installing through `sudo` is not yet verified. The checks run linking and setup 
   first.
 - **A change in `home/wsl/` does not show in WSL:** links there lead into homeskillet's copy of the clone; run
   `homeskillet wsl link .` to update it, then open a new WSL shell.
+- **Ctrl+R, Ctrl+T, or Alt+C opens no list in WSL:** `bind -X` should name `__fzf_history__`. If it does not, run
+  `homeskillet wsl link .` and the `wsl-packages` step, then open a new WSL shell; Windows' own fzf does not count. If
+  it does, the terminal takes the key first; look in its shortcuts.
 - **`go` is not found in WSL:** `install-go.sh` links it into `~/.local/bin`, which `.bashrc` puts on PATH; open a new
   WSL shell.
 - **A program a step installed is not found:** winget adds programs to PATH for new processes only. Open a new terminal;
